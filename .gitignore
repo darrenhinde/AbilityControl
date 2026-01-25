@@ -137,3 +137,10 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# OpenCode local config
+.opencode/node_modules/
+.opencode/bun.lock
+
+# Temporary files
+.tmp/

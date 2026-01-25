@@ -1,0 +1,7 @@
+{
+  "type": "module",
+  "dependencies": {
+    "@opencode-ai/plugin": "1.0.190",
+    "my-little-ui": "file:../my-little-ui"
+  }
+}

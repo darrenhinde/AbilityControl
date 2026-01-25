@@ -1,0 +1,51 @@
+name: explore-codebase
+description: >
+  Detects when users want to explore, navigate, or understand the codebase
+  structure and provides systematic exploration guidance.
+
+triggers:
+  - pattern: '(explore|walk|navigate|analyze|understand)\s+(the\s+)?(codebase|code|project|repo|repository)'
+    examples:
+      - "Explore the codebase"
+      - "Walk me through the code"
+      - "Navigate the project structure"
+      - "Analyze this repository"
+
+  - pattern: '(show|list|find)\s+(me\s+)?(the\s+)?(?:structure|layout|organization|files)'
+    examples:
+      - "Show me the project structure"
+      - "List the main files"
+      - "Find the organization"
+
+  - pattern: '(what|where|which)\s+(are|is)\s+(the\s+)?(main|key|important)\s+(files|directories|modules)'
+    examples:
+      - "What are the main files?"
+      - "Where is the core logic?"
+      - "Which directories are important?"
+
+context:
+  hints:
+    - "Start by examining directory structure and README files"
+    - "Identify major modules and their responsibilities"
+    - "Look for entry points like main.ts, index.ts, or package.json"
+    - "Map out dependencies between modules"
+    - "Summarize the overall architecture once understood"
+  
+  constraints:
+    - "Focus on getting an overview first before deep diving"
+    - "Organize findings clearly by directory/module"
+    - "Highlight any configuration or special files"
+    - "Note any external dependencies"
+    - "Keep explanations concise and readable"
+
+tools:
+  - name: glob
+    description: "Find files matching patterns (e.g., **/*.ts)"
+  - name: list
+    description: "List contents of a directory"
+  - name: read
+    description: "Read file contents"
+  - name: grep
+    description: "Search for text patterns in files"
+
+timeout: 60000

@@ -1,0 +1,11 @@
+{
+    "$schema": "https://opencode.ai/config.json",
+    "plugin": [
+      "guardrails-control"
+    ],
+    "agent": {
+      "explore": {
+        "disable": true
+      }
+    }
+  }
