@@ -4,6 +4,8 @@ import { AbilityLoader } from "./ability-loader"
 import { PatternMatcher } from "./pattern-matcher"
 import { ContextFormatter } from "./context-formatter"
 import { AbilityControlLogger } from "./logger"
+import { ConfigLoader } from "./config-loader"
+import { AbilityInitializer } from "./initializer"
 import type { Ability } from "./types"
 
 /**
@@ -17,18 +19,83 @@ const AbilityControl: Plugin = async (ctx) => {
   const loader = new AbilityLoader()
   const matcher = new PatternMatcher()
   const formatter = new ContextFormatter()
+  const configLoader = new ConfigLoader()
+  const initializer = new AbilityInitializer()
   
-  // Initialize logger with session ID
+  // Initialize .abilities directory if needed (first run)
+  const initResult = await initializer.initialize(directory)
+  
+  if (initResult.created) {
+    // Show welcome message on first run
+    await client.tui.showToast({
+      body: {
+        title: "⚡ Ability Control Initialized",
+        message: "Created .abilities/ directory. Check .abilities/README.md to get started!",
+        variant: "success"
+      }
+    }).catch(() => {})
+  }
+  
+  // Load user configuration
+  const config = await configLoader.loadConfig(directory)
+  
+  // Initialize logger with session ID and config
   const sessionID = new Date().toISOString().replace(/[:.]/g, "-")
   const logger = new AbilityControlLogger(directory, sessionID)
+  
+  await logger.log("info", "📋 Configuration loaded", {
+    builtInAbilities: config.builtInAbilities,
+    abilityDirectories: config.abilityDirectories,
+    handlersEnabled: config.handlers?.enabled,
+    validationEnabled: config.validation?.enabled
+  })
   
   let abilities: Ability[] = []
   let currentAbilityContext: string | null = null // Store the current ability context
 
-  // Load abilities from the abilities directory
+  // Load abilities from multiple sources
   try {
-    const abilitiesDir = join(directory, "abilities")
-    abilities = await loader.loadAbilities(abilitiesDir)
+    // 1. Load built-in abilities from plugin
+    const builtInDir = join(__dirname, "..", "abilities")
+    const builtInAbilities = await loader.loadAbilities(builtInDir)
+    
+    // Filter built-in abilities based on config
+    const enabledBuiltInAbilities = loader.filterAbilities(
+      builtInAbilities,
+      config.builtInAbilities || {}
+    )
+    
+    await logger.log("info", "✅ Built-in abilities loaded", {
+      total: builtInAbilities.length,
+      enabled: enabledBuiltInAbilities.length,
+      disabled: builtInAbilities.length - enabledBuiltInAbilities.length,
+      abilities: enabledBuiltInAbilities.map(a => a.name)
+    })
+    
+    // 2. Load custom abilities from configured directories
+    const abilityDirs = configLoader.getAbilityDirectories(config, directory)
+    const customAbilities = await loader.loadAbilitiesFromDirectories(abilityDirs)
+    
+    await logger.log("info", "✅ Custom abilities loaded", {
+      directories: abilityDirs,
+      count: customAbilities.length,
+      abilities: customAbilities.map(a => a.name)
+    })
+    
+    // 3. Merge abilities (custom abilities override built-in)
+    const abilityMap = new Map<string, Ability>()
+    
+    // Add built-in first
+    for (const ability of enabledBuiltInAbilities) {
+      abilityMap.set(ability.name, ability)
+    }
+    
+    // Add custom (overrides built-in)
+    for (const ability of customAbilities) {
+      abilityMap.set(ability.name, ability)
+    }
+    
+    abilities = Array.from(abilityMap.values())
     
     await logger.logAbilitiesLoaded(abilities.length, abilities.map(a => a.name))
   } catch (error) {
