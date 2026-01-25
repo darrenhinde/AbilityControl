@@ -1,0 +1,29 @@
+{
+  "$schema": "https://ability-control.dev/config.schema.json",
+  "version": "1.0.0",
+  
+  "builtInAbilities": {
+    "cookie-helper": true,
+    "explore-codebase": true
+  },
+  
+  "abilityDirectories": [
+    "abilities"
+  ],
+  
+  "handlers": {
+    "enabled": false,
+    "timeout": 30000,
+    "allowedTools": ["bash", "read", "write", "glob", "grep"]
+  },
+  
+  "validation": {
+    "enabled": false,
+    "strictMode": false
+  },
+  
+  "logging": {
+    "level": "info",
+    "directory": ".tmp/ability-control"
+  }
+}

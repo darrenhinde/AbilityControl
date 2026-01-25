@@ -4,16 +4,16 @@ import { join } from "path"
 import { ConfigSchema, DEFAULT_CONFIG, type Config } from "./config-schema"
 
 /**
- * Loads and validates user configuration from .abilities/config.json
+ * Loads and validates user configuration from .opencode/ability-control/config.json
  */
 export class ConfigLoader {
   /**
    * Load configuration from project directory
    * 
-   * Looks for .abilities/config.json and merges with defaults
+   * Looks for .opencode/ability-control/config.json and merges with defaults
    */
   async loadConfig(projectDir: string): Promise<Config> {
-    const configPath = join(projectDir, ".abilities", "config.json")
+    const configPath = join(projectDir, ".opencode", "ability-control", "config.json")
     
     // If no config file exists, return defaults
     if (!existsSync(configPath)) {
@@ -52,7 +52,7 @@ export class ConfigLoader {
    * Get all ability directories (with home directory expansion)
    */
   getAbilityDirectories(config: Config, projectDir: string): string[] {
-    const dirs = config.abilityDirectories || [".abilities/definitions"]
+    const dirs = config.abilityDirectories || ["abilities"]
     
     return dirs.map(dir => {
       // Expand ~ to home directory

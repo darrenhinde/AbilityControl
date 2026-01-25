@@ -5,7 +5,6 @@ import { PatternMatcher } from "./pattern-matcher"
 import { ContextFormatter } from "./context-formatter"
 import { AbilityControlLogger } from "./logger"
 import { ConfigLoader } from "./config-loader"
-import { AbilityInitializer } from "./initializer"
 import type { Ability } from "./types"
 
 /**
@@ -20,21 +19,6 @@ const AbilityControl: Plugin = async (ctx) => {
   const matcher = new PatternMatcher()
   const formatter = new ContextFormatter()
   const configLoader = new ConfigLoader()
-  const initializer = new AbilityInitializer()
-  
-  // Initialize .abilities directory if needed (first run)
-  const initResult = await initializer.initialize(directory)
-  
-  if (initResult.created) {
-    // Show welcome message on first run
-    await client.tui.showToast({
-      body: {
-        title: "⚡ Ability Control Initialized",
-        message: "Created .abilities/ directory. Check .abilities/README.md to get started!",
-        variant: "success"
-      }
-    }).catch(() => {})
-  }
   
   // Load user configuration
   const config = await configLoader.loadConfig(directory)
