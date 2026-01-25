@@ -1,0 +1,29 @@
+{
+  "name": "ability-control-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OpenCode plugin for intent-driven orchestration with ability detection",
+  "workspaces": [
+    "ability-control"
+  ],
+  "scripts": {
+    "build": "npm run build -w ability-control",
+    "build:cli": "npm run build:cli -w ability-control",
+    "clean": "npm run clean -w ability-control && rm -rf dist",
+    "test": "npm run test -w ability-control",
+    "dev": "npm run dev -w ability-control"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/ability-control.git"
+  },
+  "keywords": [
+    "opencode",
+    "plugin",
+    "ability",
+    "orchestration",
+    "intent-detection"
+  ],
+  "author": "Darren Hinde",
+  "license": "MIT"
+}
