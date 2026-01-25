@@ -8,10 +8,10 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "test": "node dist/src/index.js",
+    "test": "node dist/cli/index.js",
     "test:watch": "nodemon --watch src --exec npm test",
-    "test:vision": "node dist/src/index.js --vision",
-    "test:category": "node dist/src/index.js --category",
+    "test:vision": "node dist/cli/index.js --vision",
+    "test:category": "node dist/cli/index.js --category",
     "verify": "node verify.js",
     "clean": "rm -rf dist reports/*.json"
   },

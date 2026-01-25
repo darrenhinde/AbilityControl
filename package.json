@@ -4,18 +4,20 @@
   "private": true,
   "description": "OpenCode plugin for intent-driven orchestration with ability detection",
   "workspaces": [
-    "ability-control"
+    "packages/*"
   ],
   "scripts": {
-    "build": "npm run build -w ability-control",
-    "build:cli": "npm run build:cli -w ability-control",
-    "clean": "npm run clean -w ability-control && rm -rf dist",
-    "test": "npm run test -w ability-control",
-    "dev": "npm run dev -w ability-control"
+    "build": "npm run build --workspaces",
+    "build:plugin": "npm run build -w @ability-control/plugin",
+    "build:cli": "npm run build -w @ability-control/cli",
+    "build:shared": "npm run build -w @ability-control/shared",
+    "test": "npm run test --workspaces",
+    "clean": "npm run clean --workspaces && rm -rf .tmp/*",
+    "dev": "npm run dev --workspaces --parallel"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/yourusername/ability-control.git"
+    "url": "https://github.com/darrenhinde/ability-control.git"
   },
   "keywords": [
     "opencode",

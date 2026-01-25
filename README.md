@@ -379,17 +379,30 @@ MIT © Darren Hinde
 
 ---
 
+## Documentation
+
+📚 **[Complete Documentation](docs/README.md)**
+
+- [Vision & Design](docs/vision/VISION.md) - Original vision and evolution
+- [Architecture](docs/design/ARCHITECTURE.md) - System design and principles
+- [Safety](docs/design/SAFETY.md) - Comprehensive safety mechanisms
+- [Checklist](docs/development/CHECKLIST.md) - Implementation roadmap
+- [Plugin Development](docs/guides/PLUGIN-DEVELOPMENT.md) - Plugin development guide
+
+---
+
 ## Links
 
 - **GitHub**: https://github.com/darrenhinde/ability-control
 - **Issues**: https://github.com/darrenhinde/ability-control/issues
 - **OpenCode**: https://opencode.ai
+- **Documentation**: [docs/](docs/README.md)
 
 ---
 
 ## Support
 
-- 📖 [Documentation](https://github.com/darrenhinde/ability-control#readme)
+- 📖 [Documentation](docs/README.md)
 - 🐛 [Report Bug](https://github.com/darrenhinde/ability-control/issues)
 - 💡 [Request Feature](https://github.com/darrenhinde/ability-control/issues)
 

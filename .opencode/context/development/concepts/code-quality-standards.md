@@ -106,19 +106,23 @@ async function loadAbility(path: string): Promise<Ability | null> {
 
 ### Directory Structure
 ```
-src/
-├── core/           # Core business logic
-│   ├── pattern-matcher.ts
-│   └── ability-loader.ts
-├── config/         # Configuration
-│   ├── config-loader.ts
-│   └── schemas.ts
-├── utils/          # Utilities
-│   ├── logger.ts
-│   └── error-handler.ts
-├── types/          # Shared types
-│   └── index.ts
+packages/plugin/src/
+├── core/           # Pure business logic (FP)
+│   ├── abilities/
+│   ├── detection/
+│   ├── injection/
+│   ├── execution/
+│   ├── safety/
+│   └── workflow/
+├── adapters/       # Platform adapters (IO)
+│   ├── opencode/
+│   └── filesystem/
+├── hooks/          # Event handlers
 └── index.ts        # Entry point
+
+packages/shared/src/
+├── types/          # Shared types
+└── schemas/        # Shared schemas
 ```
 
 ### File Size Rule

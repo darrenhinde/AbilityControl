@@ -79,4 +79,5 @@ core/
 ## Related Context
 
 - **Development** → `../development/navigation.md`
+- **Project Intelligence** → `../project-intelligence/navigation.md`
 - **OpenAgents Control Repo** → `../openagents-repo/navigation.md`

@@ -7,25 +7,25 @@
 ## Standard Directory Structure
 
 ```
-src/
-├── core/               # Core business logic
-│   ├── pattern-matcher.ts
-│   ├── ability-loader.ts
-│   └── context-formatter.ts
-├── config/             # Configuration management
-│   ├── config-loader.ts
-│   ├── config-schema.ts
-│   └── ability-schema.ts
-├── utils/              # Shared utilities
-│   ├── logger.ts
-│   ├── error-handler.ts
-│   └── path-utils.ts
-├── types/              # Shared type definitions
-│   └── index.ts
-├── orchestrator.ts     # Main orchestration logic
+packages/plugin/src/
+├── core/               # Core business logic (pure FP)
+│   ├── abilities/
+│   ├── detection/
+│   ├── injection/
+│   ├── execution/
+│   ├── safety/
+│   ├── workflow/
+│   └── utils/
+├── adapters/           # Platform adapters (IO)
+│   ├── opencode/
+│   └── filesystem/
+├── hooks/              # Event handlers
 └── index.ts            # Entry point
 
-cli-src/
+packages/plugin/abilities/
+└── [built-in abilities]
+
+packages/cli/src/
 ├── commands/           # CLI commands
 │   ├── init.ts
 │   ├── validate.ts
@@ -36,14 +36,25 @@ cli-src/
 │   └── fs.ts
 └── index.ts            # CLI entry point
 
-tests/
-├── unit/               # Unit tests
-│   ├── pattern-matcher.test.ts
-│   └── ability-loader.test.ts
-├── integration/        # Integration tests
-│   └── plugin.test.ts
-└── fixtures/           # Test data
-    └── abilities/
+packages/shared/src/
+├── types/              # Shared type definitions
+└── schemas/            # Shared schemas
+
+testing-framework/
+├── core/               # Pure, stateless functions
+│   ├── types/
+│   ├── config.ts
+│   └── utils/
+├── modules/            # Feature modules
+│   ├── sdk/
+│   ├── logging/
+│   ├── testing/
+│   ├── assertions/
+│   └── reporting/
+└── cli/                # CLI interface
+
+examples/
+└── [example abilities]
 ```
 
 ---
@@ -52,12 +63,13 @@ tests/
 
 | Folder | Purpose | File Types | Max Lines |
 |--------|---------|------------|-----------|
-| `core/` | Business logic, domain models | Classes, pure functions | 200 |
-| `config/` | Configuration loading, schemas | Loaders, Zod schemas | 150 |
-| `utils/` | Shared utilities, helpers | Pure functions, classes | 100 |
-| `types/` | Type definitions, interfaces | TypeScript types/interfaces | 200 |
-| `commands/` | CLI command implementations | Command handlers | 200 |
-| `tests/` | Test files | Vitest tests | 300 |
+| `core/` | Pure business logic (FP) | Pure functions, types | 200 |
+| `adapters/` | Platform integration (IO) | Adapters, wrappers | 150 |
+| `hooks/` | Event handlers | Hook implementations | 100 |
+| `shared/types/` | Shared type definitions | TypeScript types/interfaces | 200 |
+| `shared/schemas/` | Shared schemas | Zod schemas | 150 |
+| `cli/commands/` | CLI command implementations | Command handlers | 200 |
+| `testing-framework/` | Testing framework | Tests, modules | 300 |
 
 ---
 
@@ -96,11 +108,11 @@ tests/
 - Reused in multiple places
 - Complex logic that needs isolation
 
-### Example: Extract Orchestrator
+### Example: Functional Core, Imperative Shell
 
 **Before** (353 lines in `index.ts`):
 ```typescript
-// src/index.ts
+// packages/plugin/src/index.ts
 const AbilityControl: Plugin = async (ctx) => {
   // 353 lines of logic mixed with plugin hooks
   // - Ability loading
@@ -111,24 +123,25 @@ const AbilityControl: Plugin = async (ctx) => {
 }
 ```
 
-**After** (50 lines in `index.ts`, 200 lines in `orchestrator.ts`):
+**After** (Functional core + Imperative shell):
 ```typescript
-// src/index.ts (50 lines)
-import { AbilityOrchestrator } from "./orchestrator"
+// packages/plugin/src/index.ts (50 lines - imperative shell)
+import { createWorkflow } from "./core/workflow"
+import { createOpenCodeAdapter } from "./adapters/opencode"
 
 const AbilityControl: Plugin = async (ctx) => {
-  const orchestrator = new AbilityOrchestrator(ctx)
-  await orchestrator.initialize()
+  const adapter = createOpenCodeAdapter(ctx)
+  const workflow = createWorkflow(adapter)
   
   return {
-    "chat.message": (input, output) => orchestrator.handleChatMessage(input, output),
-    "event": ({ event }) => orchestrator.handleEvent(event)
+    "chat.message": (input, output) => workflow.handleMessage(input, output),
+    "event": ({ event }) => workflow.handleEvent(event)
   }
 }
 
-// src/orchestrator.ts (200 lines)
-export class AbilityOrchestrator {
-  // All business logic here
+// packages/plugin/src/core/workflow/index.ts (200 lines - pure logic)
+export function createWorkflow(adapter: Adapter) {
+  // All business logic here (pure functions)
 }
 ```
 
@@ -137,20 +150,16 @@ export class AbilityOrchestrator {
 ## Dependency Flow
 
 ```
-index.ts (entry point)
+packages/plugin/src/index.ts (entry point - imperative shell)
   ↓
-orchestrator.ts (coordination)
+packages/plugin/src/adapters/ (platform integration - IO)
   ↓
-core/ (business logic)
+packages/plugin/src/core/ (business logic - pure FP)
   ↓
-config/ (configuration)
-  ↓
-utils/ (shared utilities)
-  ↓
-types/ (type definitions)
+packages/shared/src/ (shared types and schemas)
 ```
 
-**Rule**: Higher layers depend on lower layers, never reverse.
+**Rule**: Core is pure and has no dependencies. Adapters depend on core. Entry point depends on both.
 
 ---
 
@@ -161,20 +170,20 @@ types/ (type definitions)
 import { Plugin } from "@opencode-ai/plugin"
 import { z } from "zod"
 
-// 2. Internal core
-import { PatternMatcher } from "./core/pattern-matcher"
-import { AbilityLoader } from "./core/ability-loader"
+// 2. Shared types and schemas
+import type { Ability, Config, DetectionResult } from "@ability-control/shared"
+import { AbilitySchema } from "@ability-control/shared"
 
-// 3. Internal config
-import { ConfigLoader } from "./config/config-loader"
-import { ConfigSchema } from "./config/config-schema"
+// 3. Core logic (pure functions)
+import { detectAbility } from "./core/detection"
+import { injectContext } from "./core/injection"
 
-// 4. Internal utils
-import { AbilityControlLogger } from "./utils/logger"
-import { ErrorHandler } from "./utils/error-handler"
+// 4. Adapters (IO)
+import { createOpenCodeAdapter } from "./adapters/opencode"
+import { createFilesystemAdapter } from "./adapters/filesystem"
 
-// 5. Types
-import type { Ability, Config, DetectionResult } from "./types"
+// 5. Hooks
+import { createChatMessageHook } from "./hooks/chat-message"
 ```
 
 ---
@@ -183,13 +192,14 @@ import type { Ability, Config, DetectionResult } from "./types"
 
 | File | Single Responsibility | Dependencies |
 |------|----------------------|--------------|
-| `pattern-matcher.ts` | Detect triggers from patterns | `types/` |
-| `ability-loader.ts` | Load abilities from YAML | `config/`, `types/` |
-| `config-loader.ts` | Load configuration | `config/`, `utils/` |
-| `context-formatter.ts` | Format context for injection | `types/` |
-| `logger.ts` | Structured logging | None |
-| `orchestrator.ts` | Coordinate all components | `core/`, `config/`, `utils/` |
-| `index.ts` | Plugin entry point | `orchestrator.ts` |
+| `core/detection/index.ts` | Detect triggers from patterns | `@ability-control/shared` |
+| `core/abilities/loader.ts` | Load abilities from YAML | `@ability-control/shared` |
+| `core/injection/index.ts` | Format context for injection | `@ability-control/shared` |
+| `core/safety/index.ts` | Safety validation | `@ability-control/shared` |
+| `adapters/opencode/index.ts` | OpenCode platform integration | `core/` |
+| `adapters/filesystem/index.ts` | Filesystem operations | `core/` |
+| `hooks/chat-message.ts` | Chat message event handler | `core/`, `adapters/` |
+| `index.ts` | Plugin entry point | `core/`, `adapters/`, `hooks/` |
 
 ---
 

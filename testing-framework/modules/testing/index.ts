@@ -5,3 +5,4 @@
  */
 
 export * from './strategies/index.js'
+export * from './suites/index.js'

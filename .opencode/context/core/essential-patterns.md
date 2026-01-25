@@ -96,11 +96,15 @@ This file provides essential development patterns that apply across all programm
 
 ### Component Structure
 ```
-component/
-├── index.js      # Public interface
-├── core.js       # Core logic (pure functions)
-├── utils.js      # Helpers
-└── tests/        # Tests
+packages/{package}/src/
+├── core/         # Pure business logic (FP)
+├── adapters/     # Platform integration (IO)
+├── hooks/        # Event handlers
+└── index.ts      # Public interface
+
+packages/shared/src/
+├── types/        # Shared types
+└── schemas/      # Shared schemas
 ```
 
 ---

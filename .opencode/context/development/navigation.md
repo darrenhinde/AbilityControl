@@ -126,6 +126,6 @@ errors/architecture-antipatterns.md (What to Avoid)
 ## Related Context
 
 - `.opencode/context/core/context-system/` - Context management system
-- `DESIGN.md` - Full architecture documentation (root)
-- `SAFETY.md` - Safety mechanisms (root)
-- `CHECKLIST.md` - Implementation roadmap (root)
+- `docs/design/ARCHITECTURE.md` - Full architecture documentation
+- `docs/design/SAFETY.md` - Safety mechanisms
+- `docs/development/CHECKLIST.md` - Implementation roadmap
