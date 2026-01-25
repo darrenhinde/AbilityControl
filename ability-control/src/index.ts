@@ -3,16 +3,16 @@ import { join } from "path"
 import { AbilityLoader } from "./ability-loader"
 import { PatternMatcher } from "./pattern-matcher"
 import { ContextFormatter } from "./context-formatter"
-import { GuardrailsLogger } from "./logger"
+import { AbilityControlLogger } from "./logger"
 import type { Ability } from "./types"
 
 /**
- * GuardrailsControl - Ability-based guardrails for OpenCode
+ * AbilityControl - Intent-driven orchestration for AI agents
  * 
- * Detects user intent patterns and injects helpful context into agent messages.
+ * Detects user intent patterns, injects context, and executes custom workflows.
  */
 
-const GuardrailsControl: Plugin = async (ctx) => {
+const AbilityControl: Plugin = async (ctx) => {
   const { client, directory } = ctx
   const loader = new AbilityLoader()
   const matcher = new PatternMatcher()
@@ -20,7 +20,7 @@ const GuardrailsControl: Plugin = async (ctx) => {
   
   // Initialize logger with session ID
   const sessionID = new Date().toISOString().replace(/[:.]/g, "-")
-  const logger = new GuardrailsLogger(directory, sessionID)
+  const logger = new AbilityControlLogger(directory, sessionID)
   
   let abilities: Ability[] = []
   let currentAbilityContext: string | null = null // Store the current ability context
@@ -77,14 +77,14 @@ const GuardrailsControl: Plugin = async (ctx) => {
         // Show toast notification
         await client.tui.showToast({
           body: {
-            title: "🛡️ Guardrail Activated",
-            message: `Ability: ${ability.name} (${Math.round(detection.confidence * 100)}% match)`,
+            title: "⚡ Ability Activated",
+            message: `${ability.name} (${Math.round(detection.confidence * 100)}% match)`,
             variant: "info"
           }
         }).catch(() => {})
 
         // INJECT CONTEXT: Append ability context by modifying the existing text part
-        textPart.text += `\n\n---\n\n# 🛡️ Active Guardrail Context\n\n${context}\n\n**IMPORTANT**: Follow the context hints above, use the suggested tools, and respect all constraints.`
+        textPart.text += `\n\n---\n\n# ⚡ Active Ability Context\n\n${context}\n\n**IMPORTANT**: Follow the context hints above, use the suggested tools, and respect all constraints.`
 
         await logger.log("info", "✅ Ability context injected into message", {
           newTextLength: textPart.text.length
@@ -105,7 +105,7 @@ const GuardrailsControl: Plugin = async (ctx) => {
         
         await client.tui.showToast({
           body: {
-            title: "🛡️ Guardrails Control Active",
+            title: "⚡ Ability Control Active",
             message: `Loaded ${abilities.length} abilities: ${abilities.map(a => a.name).join(", ")}`,
             variant: "success"
           }
@@ -189,8 +189,8 @@ const GuardrailsControl: Plugin = async (ctx) => {
             // Show toast notification
             await client.tui.showToast({
               body: {
-                title: "🛡️ Guardrail Activated",
-                message: `Ability: ${ability.name} (${Math.round(detection.confidence * 100)}% match)`,
+                title: "⚡ Ability Activated",
+                message: `${ability.name} (${Math.round(detection.confidence * 100)}% match)`,
                 variant: "info"
               }
             }).catch(() => {})
@@ -249,7 +249,7 @@ const GuardrailsControl: Plugin = async (ctx) => {
         
         // Append ability context to the system prompt
         output.system.push(`
-# 🛡️ Active Guardrail
+# ⚡ Active Ability
 
 ${currentAbilityContext}
 
@@ -282,7 +282,7 @@ ${currentAbilityContext}
         
         // Inject the current ability context into the compaction prompt
         output.context.push(`
-## 🛡️ Active Guardrail Context
+## ⚡ Active Ability Context
 
 The following ability was detected and should be considered in the continuation:
 
@@ -294,7 +294,7 @@ ${currentAbilityContext}
 }
 
 // Default export for OpenCode
-export default GuardrailsControl
+export default AbilityControl
 
 // Export types only for external use (no class exports to avoid plugin loader issues)
 export type { Trigger, ContextHints, Tool, DetectionResult, ProcessMessageResult } from "./types"

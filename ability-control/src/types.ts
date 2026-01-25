@@ -1,5 +1,5 @@
 /**
- * Core types for GuardrailsControl plugin
+ * Core types for AbilityControl plugin
  */
 
 export interface Trigger {

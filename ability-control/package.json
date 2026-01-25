@@ -1,7 +1,7 @@
 {
-  "name": "guardrails-control",
+  "name": "ability-control",
   "version": "0.1.0",
-  "description": "Ability-based guardrails plugin for OpenCode - detects user intent patterns and injects helpful context",
+  "description": "Intent-driven orchestration for AI agents - detects user intent patterns, injects context, and executes custom workflows",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -27,23 +27,26 @@
   "keywords": [
     "opencode",
     "plugin",
-    "guardrails",
+    "ability-control",
     "abilities",
     "ai",
     "agent",
+    "orchestration",
+    "intent-detection",
     "context-injection",
-    "pattern-matching"
+    "pattern-matching",
+    "workflow"
   ],
   "author": "Darren Hinde",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/darrenhinde/GuardrailsControl"
+    "url": "https://github.com/darrenhinde/ability-control"
   },
   "bugs": {
-    "url": "https://github.com/darrenhinde/GuardrailsControl/issues"
+    "url": "https://github.com/darrenhinde/ability-control/issues"
   },
-  "homepage": "https://github.com/darrenhinde/GuardrailsControl#readme",
+  "homepage": "https://github.com/darrenhinde/ability-control#readme",
   "peerDependencies": {
     "@opencode-ai/plugin": "^1.0.0"
   },

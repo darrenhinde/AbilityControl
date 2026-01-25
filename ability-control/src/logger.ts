@@ -3,22 +3,22 @@ import { existsSync } from "fs"
 import { join } from "path"
 
 /**
- * Logger for Guardrails Control Plugin
+ * Logger for Ability Control Plugin
  * 
  * Logs all detection events, ability matches, and errors to help debug
  */
-export class GuardrailsLogger {
+export class AbilityControlLogger {
   private logDir: string
   private logFile: string
   private sessionID: string
 
   constructor(projectDir: string, sessionID: string = "default") {
     this.sessionID = sessionID
-    this.logDir = join(projectDir, ".tmp", "guardrails-control")
+    this.logDir = join(projectDir, ".tmp", "ability-control")
     this.logFile = join(this.logDir, `${sessionID}.log`)
     
     this.ensureLogDir()
-    this.log("info", "Guardrails Control Logger initialized")
+    this.log("info", "Ability Control Logger initialized")
   }
 
   private async ensureLogDir(): Promise<void> {
