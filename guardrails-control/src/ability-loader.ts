@@ -24,11 +24,11 @@ export class AbilityLoader {
           const ability = await this.loadAbility(join(directory, file))
           abilities.push(ability)
         } catch (error) {
-          console.error(`Failed to load ability from ${file}:`, error)
+          // Silently skip invalid ability files
         }
       }
     } catch (error) {
-      console.error(`Failed to read abilities directory ${directory}:`, error)
+      // Silently fail if directory doesn't exist
     }
 
     return abilities

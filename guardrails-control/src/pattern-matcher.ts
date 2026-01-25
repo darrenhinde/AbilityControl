@@ -5,10 +5,14 @@ import type { Ability, DetectionResult } from "./types"
  */
 
 export class PatternMatcher {
+  private debugLog: Array<{ ability: string; pattern: string; matched: boolean; error?: string }> = []
+
   /**
    * Match a message against all abilities and return the best match
    */
   detectTrigger(message: string, abilities: Ability[]): DetectionResult {
+    this.debugLog = [] // Reset debug log
+    
     let bestMatch: DetectionResult = {
       matched: false,
       ability: null,
@@ -20,6 +24,12 @@ export class PatternMatcher {
         try {
           const regex = new RegExp(trigger.pattern, "i")
           const match = message.match(regex)
+
+          this.debugLog.push({
+            ability: ability.name,
+            pattern: trigger.pattern,
+            matched: !!match
+          })
 
           if (match) {
             // Calculate confidence based on pattern specificity
@@ -35,12 +45,24 @@ export class PatternMatcher {
             }
           }
         } catch (error) {
-          console.error(`Invalid regex pattern in ability ${ability.name}:`, trigger.pattern)
+          this.debugLog.push({
+            ability: ability.name,
+            pattern: trigger.pattern,
+            matched: false,
+            error: String(error)
+          })
         }
       }
     }
 
     return bestMatch
+  }
+
+  /**
+   * Get debug information about the last pattern matching attempt
+   */
+  getDebugLog(): Array<{ ability: string; pattern: string; matched: boolean; error?: string }> {
+    return this.debugLog
   }
 
   /**
