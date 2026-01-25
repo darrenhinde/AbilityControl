@@ -1,0 +1,40 @@
+{
+  "name": "@ability-control/testing-framework",
+  "version": "0.1.0",
+  "description": "Vision-aligned testing framework for Ability Control plugin",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "node dist/src/index.js",
+    "test:watch": "nodemon --watch src --exec npm test",
+    "test:vision": "node dist/src/index.js --vision",
+    "test:category": "node dist/src/index.js --category",
+    "verify": "node verify.js",
+    "clean": "rm -rf dist reports/*.json"
+  },
+  "keywords": [
+    "testing",
+    "ability-control",
+    "opencode",
+    "vision-testing",
+    "integration-testing"
+  ],
+  "author": "Darren Hinde",
+  "license": "MIT",
+  "dependencies": {
+    "@opencode-ai/sdk": "^1.0.0",
+    "commander": "^12.0.0",
+    "chalk": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "typescript": "^5.3.3",
+    "nodemon": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
