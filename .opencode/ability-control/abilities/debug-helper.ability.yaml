@@ -1,0 +1,55 @@
+name: debug-helper
+version: 1.0.0
+description: Assists with debugging issues and finding bugs
+
+triggers:
+  - pattern: '(debug|fix|troubleshoot|diagnose)\s+(this|my|the)?\s*(bug|issue|error|problem)?'
+    confidence: 0.85
+    examples:
+      - "debug this issue"
+      - "fix my bug"
+      - "troubleshoot the error"
+      - "diagnose the problem"
+
+  - pattern: '(why|what)\s+(is|does|causes?)\s+(this|the)?\s*(error|bug|issue|problem)'
+    confidence: 0.8
+    examples:
+      - "why is this error happening"
+      - "what causes this bug"
+      - "what does this error mean"
+
+  - pattern: '(not working|broken|failing|crashes?)'
+    confidence: 0.75
+    examples:
+      - "this is not working"
+      - "the code is broken"
+      - "tests are failing"
+      - "app crashes"
+
+context:
+  hints:
+    - "User is experiencing a bug or error"
+    - "Use systematic debugging approach"
+    - "Check logs, error messages, and stack traces"
+    - "Reproduce the issue to understand it"
+    - "Look for common causes: typos, null values, async issues"
+  
+  constraints:
+    - "Start by understanding the error message"
+    - "Check recent changes that might have caused the issue"
+    - "Look for stack traces and error logs"
+    - "Verify environment and dependencies"
+    - "Test hypotheses systematically"
+    - "Explain the root cause clearly"
+
+tools:
+  - name: read
+    description: "Read code files and logs"
+  - name: grep
+    description: "Search for error patterns"
+  - name: bash
+    description: "Run diagnostic commands"
+  - name: glob
+    description: "Find related files"
+
+timeout: 60000

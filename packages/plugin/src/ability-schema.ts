@@ -9,8 +9,19 @@ export const TriggerSchema = z.object({
   examples: z.array(z.string()).optional()
 })
 
+/**
+ * Context file schema - references external markdown files
+ */
+export const ContextFileSchema = z.object({
+  path: z.string(),
+  description: z.string(),
+  conditional: z.string().optional(),  // Future: template expressions for conditional loading
+  maxTokens: z.number().optional()     // Future: token limits for large files
+})
+
 export const ContextSchema = z.object({
   hints: z.array(z.string()).optional(),
+  files: z.array(ContextFileSchema).optional(),  // NEW: External context files
   constraints: z.array(z.string()).optional()
 })
 
@@ -29,3 +40,4 @@ export const AbilitySchema = z.object({
 })
 
 export type Ability = z.infer<typeof AbilitySchema>
+export type ContextFile = z.infer<typeof ContextFileSchema>

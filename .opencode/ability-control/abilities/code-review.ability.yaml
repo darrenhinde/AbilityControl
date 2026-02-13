@@ -1,0 +1,43 @@
+name: code-review
+version: 1.0.0
+description: Triggers when user requests code review and provides systematic review guidance
+
+triggers:
+  - pattern: '(review|check|analyze)\s+(this|my|the)?\s*(code|pr|pull request|changes)'
+    confidence: 0.85
+    examples:
+      - "review this code"
+      - "check my PR"
+      - "analyze the changes"
+      - "review my pull request"
+
+  - pattern: 'code\s+review'
+    confidence: 0.9
+    examples:
+      - "code review"
+      - "do a code review"
+
+context:
+  hints:
+    - "User wants a thorough code review"
+    - "Check for bugs, performance issues, and best practices"
+    - "Be constructive and provide specific examples"
+    - "Focus on security, readability, and maintainability"
+  
+  constraints:
+    - "Be constructive and specific in feedback"
+    - "Suggest improvements with code examples"
+    - "Highlight security issues immediately"
+    - "Check for common anti-patterns"
+    - "Verify error handling is present"
+    - "Look for potential performance bottlenecks"
+
+tools:
+  - name: read
+    description: "Read the code files to review"
+  - name: grep
+    description: "Search for patterns and potential issues"
+  - name: glob
+    description: "Find related files to review"
+
+timeout: 60000

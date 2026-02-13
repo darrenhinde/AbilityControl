@@ -21,7 +21,12 @@
     "build": "tsc",
     "dev": "tsc --watch",
     "clean": "rm -rf dist",
-    "test": "echo \"Tests coming soon\" && exit 0"
+    "test": "tsx --test src/workflow/__tests__/*.test.ts",
+    "test:watch": "tsx --test --watch src/workflow/__tests__/*.test.ts",
+    "test:security": "tsx --test src/workflow/__tests__/security-validation.test.ts",
+    "test:failures": "tsx --test src/workflow/__tests__/failure-modes.test.ts",
+    "test:integration": "tsx --test src/workflow/__tests__/integration.test.ts",
+    "test:rollback": "tsx --test src/workflow/__tests__/rollback.test.ts"
   },
   "keywords": [
     "opencode",
@@ -58,6 +63,7 @@
     "@types/bun": "latest",
     "@types/node": "^20.10.0",
     "@types/prompts": "^2.4.9",
+    "tsx": "^4.21.0",
     "typescript": "^5.3.3"
   },
   "engines": {

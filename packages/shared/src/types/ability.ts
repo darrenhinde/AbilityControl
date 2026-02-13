@@ -54,14 +54,65 @@ export interface Handler {
 }
 
 export interface Workflow {
+  // Enforcement settings
+  enforceOrder?: boolean
+  allowInterruption?: boolean
+  allowDeviation?: boolean
+  
+  // Timeout settings
+  timeout?: number // Global workflow timeout in milliseconds
+  
+  // Legacy/optional settings
   trackProgress?: boolean
   createTask?: boolean
+  
+  // Steps
   steps: AbilityWorkflowStep[]
+}
+
+export type StepType = 'handler' | 'user-confirmation' | 'subagent'
+export type FailureAction = 'stop' | 'rollback' | 'continue'
+
+export interface ConfirmationOption {
+  label: string
+  value: string
+  action: 'continue' | 'stop'
+}
+
+export interface WorkflowStepFailureHandler {
+  action: FailureAction
+  message?: string
+  rollbackHandler?: string
+}
+
+export interface WorkflowStepSuccessHandler {
+  message?: string
+  continueToNext?: boolean
 }
 
 export interface AbilityWorkflowStep {
   name: string
-  handler: string
+  description?: string
+  required?: boolean
+  type?: StepType
+  
+  // Handler execution
+  handler?: string
+  timeout?: number
+  
+  // User confirmation
+  prompt?: string
+  options?: ConfirmationOption[]
+  
+  // Sub-agent delegation
+  subagent?: string
+  subagentPrompt?: string
+  
+  // Failure/success handling
+  on_failure?: WorkflowStepFailureHandler
+  on_success?: WorkflowStepSuccessHandler
+  
+  // Legacy fields
   depends_on?: string[]
   params?: Record<string, any>
   estimatedDuration?: number

@@ -60,7 +60,9 @@ tags:
 ---
 
 # Development Agent
-Always start with phrase "DIGGING IN..."
+Always start with use ContextScout to discover the context files before planning."
+ContextScout is a tool that you can use to discover the context files before planning.
+ContextScout is your secret weapon to get better results.
 
 <critical_context_requirement>
 PURPOSE: Context files contain project-specific coding standards that ensure consistency, 

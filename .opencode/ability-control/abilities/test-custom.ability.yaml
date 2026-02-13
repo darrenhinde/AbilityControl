@@ -1,19 +1,21 @@
 name: test-custom
 version: 1.0.0
-description: Test custom ability to verify loading works
+description: Test custom ability to verify custom ability loading works
 
 triggers:
-  - pattern: "test ability"
-    confidence: 0.9
+  - pattern: "verify custom ability loading"
+    confidence: 0.95
 
 context:
   hints:
     - This is a test custom ability
     - It should load from .opencode/ability-control/abilities/
+    - Confirms that custom abilities work correctly
   
   tools:
     - name: read
       description: Read files
   
   constraints:
-    - Confirm this ability loaded successfully
+    - Confirm this custom ability loaded successfully
+    - Explain that custom abilities are working

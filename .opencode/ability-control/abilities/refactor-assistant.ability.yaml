@@ -1,0 +1,45 @@
+name: refactor-assistant
+version: 1.0.0
+description: Helps with code refactoring and improvement
+
+triggers:
+  - pattern: '(refactor|improve|clean up|optimize)\s+(this|my|the)?\s*(code|function|class|module)?'
+    confidence: 0.85
+    examples:
+      - "refactor this code"
+      - "improve my function"
+      - "clean up the module"
+      - "optimize this class"
+
+  - pattern: '(make|write)\s+(this|it)?\s*(better|cleaner|more readable)'
+    confidence: 0.8
+    examples:
+      - "make this better"
+      - "write it cleaner"
+      - "make it more readable"
+
+context:
+  hints:
+    - "User wants to improve existing code"
+    - "Focus on readability, maintainability, and performance"
+    - "Follow SOLID principles and design patterns"
+    - "Preserve existing functionality while improving structure"
+  
+  constraints:
+    - "Preserve existing functionality - refactoring should not change behavior"
+    - "Improve code readability and maintainability"
+    - "Extract complex logic into well-named functions"
+    - "Remove code duplication (DRY principle)"
+    - "Add meaningful variable and function names"
+    - "Consider performance implications"
+    - "Suggest tests to verify refactoring doesn't break functionality"
+
+tools:
+  - name: read
+    description: "Read code to refactor"
+  - name: grep
+    description: "Find similar patterns to refactor"
+  - name: edit
+    description: "Apply refactoring changes"
+
+timeout: 60000

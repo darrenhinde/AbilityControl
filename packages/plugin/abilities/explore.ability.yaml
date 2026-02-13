@@ -25,17 +25,20 @@ triggers:
 
 context:
   hints:
-    - "Start by examining directory structure and README files"
-    - "Identify major modules and their responsibilities"
-    - "Look for entry points like main.ts, index.ts, or package.json"
-    - "Map out dependencies between modules"
-    - "Summarize the overall architecture once understood"
+    - "Use the comprehensive codebase exploration methodology below"
+    - "Follow the systematic 4-phase approach"
+    - "Reference the file organization patterns guide"
+  
+  files:
+    - path: "context/codebase-exploration.md"
+      description: "Comprehensive codebase exploration methodology"
+    - path: "context/file-organization.md"
+      description: "Common file organization patterns"
   
   constraints:
-    - "Focus on getting an overview first before deep diving"
+    - "Follow the exploration methodology from the context files"
     - "Organize findings clearly by directory/module"
-    - "Highlight any configuration or special files"
-    - "Note any external dependencies"
+    - "Present output in the format specified in the methodology"
     - "Keep explanations concise and readable"
 
 tools:

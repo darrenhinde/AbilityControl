@@ -1,0 +1,47 @@
+name: git-workflow
+version: 1.0.0
+description: Assists with git operations and workflow management
+
+triggers:
+  - pattern: '(create|make|start)\s+(a\s+)?(new\s+)?(branch|pr|pull request)'
+    confidence: 0.9
+    examples:
+      - "create a new branch"
+      - "make a PR"
+      - "start a pull request"
+
+  - pattern: '(commit|push|merge)\s+(this|my|the)?\s*(code|changes)?'
+    confidence: 0.85
+    examples:
+      - "commit this code"
+      - "push my changes"
+      - "merge the branch"
+
+  - pattern: 'git\s+(status|diff|log|branch)'
+    confidence: 0.95
+    examples:
+      - "git status"
+      - "git diff"
+      - "git log"
+
+context:
+  hints:
+    - "User is working with git version control"
+    - "Follow git best practices"
+    - "Write clear, descriptive commit messages"
+    - "Check for uncommitted changes before operations"
+  
+  constraints:
+    - "Always check git status before destructive operations"
+    - "Write commit messages in imperative mood (e.g., 'Add feature' not 'Added feature')"
+    - "Verify branch name follows project conventions"
+    - "Warn before force push or destructive operations"
+    - "Suggest reviewing changes with git diff before committing"
+
+tools:
+  - name: bash
+    description: "Execute git commands"
+  - name: read
+    description: "Read git config and files"
+
+timeout: 30000

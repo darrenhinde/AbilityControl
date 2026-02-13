@@ -5,14 +5,19 @@
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "bin": {
+    "ability-control-test": "./dist/index.js"
+  },
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "test": "node dist/cli/index.js",
-    "test:watch": "nodemon --watch src --exec npm test",
-    "test:vision": "node dist/cli/index.js --vision",
-    "test:category": "node dist/cli/index.js --category",
-    "verify": "node verify.js",
+    "test": "node dist/index.js",
+    "test:watch": "nodemon --watch src --exec npm run build && npm test",
+    "test:vision": "node dist/index.js --vision",
+    "test:category": "node dist/index.js --category",
+    "test:unit": "vitest",
+    "test:unit:watch": "vitest --watch",
+    "verify": "node scripts/verify.js",
     "clean": "rm -rf dist reports/*.json"
   },
   "keywords": [
@@ -32,7 +37,8 @@
   "devDependencies": {
     "@types/node": "^20.10.0",
     "typescript": "^5.3.3",
-    "nodemon": "^3.0.0"
+    "nodemon": "^3.0.0",
+    "vitest": "^1.0.0"
   },
   "engines": {
     "node": ">=18.0.0"

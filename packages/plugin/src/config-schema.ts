@@ -12,8 +12,8 @@ export const ConfigSchema = z.object({
   // Control which built-in abilities are enabled
   builtInAbilities: z.record(z.boolean()).optional().default({}),
   
-  // Directories to load custom abilities from
-  abilityDirectories: z.array(z.string()).optional().default([".abilities/definitions"]),
+  // Directories to load custom abilities from (relative to .opencode directory)
+  abilityDirectories: z.array(z.string()).optional().default(["ability-control/abilities"]),
   
   // Handler execution settings
   handlers: z.object({
@@ -43,7 +43,7 @@ export type Config = z.infer<typeof ConfigSchema>
 export const DEFAULT_CONFIG: Config = {
   version: "1.0.0",
   builtInAbilities: {},
-  abilityDirectories: [".abilities/definitions"],
+  abilityDirectories: ["ability-control/abilities"],
   handlers: {
     enabled: false,
     timeout: 30000,

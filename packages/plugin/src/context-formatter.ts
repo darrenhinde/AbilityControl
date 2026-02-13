@@ -1,4 +1,5 @@
 import type { Ability } from "./types"
+import type { LoadedContextFile } from "./context-file-loader"
 
 /**
  * Formats ability context as markdown for injection into agent messages
@@ -7,8 +8,12 @@ import type { Ability } from "./types"
 export class ContextFormatter {
   /**
    * Format ability context as markdown block
+   * 
+   * @param ability - Ability definition
+   * @param loadedFiles - Optional loaded context files
+   * @returns Formatted markdown context
    */
-  formatAbilityContext(ability: Ability): string {
+  formatAbilityContext(ability: Ability, loadedFiles?: LoadedContextFile[]): string {
     const sections: string[] = []
 
     // Header
@@ -17,13 +22,32 @@ export class ContextFormatter {
     sections.push(ability.description)
     sections.push("")
 
-    // Context hints
+    // Context hints (inline guidance)
     if (ability.context?.hints && ability.context.hints.length > 0) {
       sections.push("### 💡 Context Hints:")
       ability.context.hints.forEach(hint => {
         sections.push(`- ${hint}`)
       })
       sections.push("")
+    }
+
+    // Context files (loaded content)
+    if (loadedFiles && loadedFiles.length > 0) {
+      sections.push("### 📄 Context Files:")
+      sections.push("")
+      
+      loadedFiles.forEach(({ file, content, loaded, error }) => {
+        if (loaded) {
+          sections.push(`#### ${file.description}`)
+          sections.push("")
+          sections.push(content)
+          sections.push("")
+        } else {
+          sections.push(`⚠️ **Failed to load**: ${file.path}`)
+          sections.push(`Error: ${error}`)
+          sections.push("")
+        }
+      })
     }
 
     // Available tools

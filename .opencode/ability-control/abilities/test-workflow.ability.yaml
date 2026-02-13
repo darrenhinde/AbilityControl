@@ -1,0 +1,42 @@
+name: test-workflow
+version: 1.0.0
+description: Test workflow with multiple steps to validate security fixes
+
+triggers:
+  - pattern: "test workflow"
+    description: "Trigger test workflow execution"
+
+workflow:
+  enforceOrder: true
+  allowInterruption: false
+  timeout: 30000  # 30 seconds
+  
+  steps:
+    - name: step-1
+      description: "First test step"
+      type: handler
+      required: true
+      handler: "handlers/test-step-1.ts"
+      timeout: 5000
+      on_failure:
+        action: "stop"
+        message: "Step 1 failed"
+    
+    - name: step-2
+      description: "Second test step"
+      type: handler
+      required: true
+      handler: "handlers/test-step-2.ts"
+      timeout: 5000
+      on_failure:
+        action: "stop"
+        message: "Step 2 failed"
+    
+    - name: step-3
+      description: "Third test step"
+      type: handler
+      required: true
+      handler: "handlers/test-step-3.ts"
+      timeout: 5000
+      on_success:
+        message: "Workflow completed successfully!"

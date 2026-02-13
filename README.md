@@ -167,18 +167,25 @@ triggers:
 # Context injected into Claude's system prompt
 context:
   hints:
-    - "Key information for Claude"
+    - "Quick inline guidance"
     - "What to focus on"
   
-  tools:
-    - name: bash
-      description: "When to use this tool"
-    - name: read
-      description: "When to use this tool"
+  files:
+    - path: "context/domain-knowledge.md"
+      description: "Comprehensive domain expertise"
+    - path: "context/best-practices.md"
+      description: "Best practices guide"
   
   constraints:
     - "Rules to follow"
     - "Things to avoid"
+
+# Tools available for this ability
+tools:
+  - name: bash
+    description: "When to use this tool"
+  - name: read
+    description: "When to use this tool"
 
 # Optional: Handler execution (future)
 handler:
@@ -188,6 +195,60 @@ handler:
 # Optional: Input validation (future)
 validation:
   schema: schemas/my-schema.ts
+```
+
+---
+
+## Context Files
+
+Abilities can reference **external context files** for rich, reusable knowledge:
+
+### Why Context Files?
+
+**Hints** are great for quick guidance, but **context files** are better for:
+- Comprehensive domain knowledge (100+ lines)
+- Reusable content across multiple abilities
+- Team collaboration and version control
+- Large knowledge bases that would clutter YAML
+
+### Example
+
+```yaml
+context:
+  hints:
+    - "Use the methodology below"
+  
+  files:
+    - path: "context/codebase-exploration.md"
+      description: "Comprehensive exploration methodology"
+    - path: "context/file-organization.md"
+      description: "Common file organization patterns"
+```
+
+### File Resolution
+
+- **Relative paths**: Resolved from ability directory
+  - `context/guide.md` → `abilities/context/guide.md`
+- **Absolute paths**: Used as-is
+  - `/absolute/path/guide.md`
+- **Home directory**: Expands `~/`
+  - `~/shared/guide.md` → `/Users/you/shared/guide.md`
+
+### Error Handling
+
+Missing files don't break abilities:
+```
+⚠️ Failed to load: context/missing.md
+Error: ENOENT: no such file or directory
+```
+
+The ability still activates with available context.
+
+### Token Estimation
+
+The plugin estimates token usage for monitoring:
+```
+[INFO] 📄 Context files loaded: 2 files, 2500 tokens
 ```
 
 ---
@@ -204,29 +265,47 @@ Match: cookie-helper (pattern: "(cookie|bake|baking)")
 Confidence: 95%
 ```
 
-### 2. Context Injection
+### 2. Context Loading
 
-The ability's context is injected into Claude's system prompt:
+If the ability has context files, they're loaded from disk:
 
-```markdown
-# ⚡ Active Ability: cookie-helper
-
-## Context Hints
-- User is interested in baking or cookies
-- Provide helpful baking tips and measurements
-
-## Available Tools
-- search: Search for cookie recipes online
-- read: Read recipe files if they exist
-
-## Constraints
-- Keep responses fun and encouraging
-- Include temperature and timing information
+```
+Loading: context/codebase-exploration.md (2000 tokens)
+Loading: context/file-organization.md (500 tokens)
 ```
 
-### 3. Claude Responds
+### 3. Context Injection
 
-Claude sees the ability context and responds accordingly, using suggested tools and following constraints.
+The ability's context (hints + files) is injected into Claude's system prompt:
+
+```markdown
+# ⚡ Active Ability: explore-codebase
+
+## Context Hints
+- Use the comprehensive methodology below
+- Follow the systematic 4-phase approach
+
+## Context Files
+
+### Comprehensive codebase exploration methodology
+
+# Codebase Exploration Methodology
+
+## Phase 1: High-Level Overview (5 minutes)
+...
+
+## Available Tools
+- glob: Find files by pattern
+- read: Read file contents
+
+## Constraints
+- Follow the exploration methodology
+- Organize findings clearly
+```
+
+### 4. Claude Responds
+
+Claude sees the ability context (including file contents) and responds accordingly, using suggested tools and following constraints.
 
 ---
 
@@ -312,9 +391,10 @@ context:
 
 ## Roadmap
 
-### Phase 1: Context Injection ✅ (Current)
+### Phase 1: Context Injection ✅ (Complete)
 - [x] Pattern detection
-- [x] Context injection
+- [x] Context injection (hints)
+- [x] Context files (external markdown)
 - [x] Configuration system
 - [x] CLI setup wizard
 

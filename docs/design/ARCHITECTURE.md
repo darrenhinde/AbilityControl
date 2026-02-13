@@ -16,6 +16,16 @@ Abilities work **alongside** existing OpenCode features:
 
 **Key Insight:** Abilities are the **orchestration layer** that ties everything together.
 
+### 1b. **Isolated Instances**
+Each ability activation creates an **isolated instance** with:
+- ✅ **Dedicated session state** - No cross-contamination between abilities
+- ✅ **Lifecycle management** - Activate → Execute → Complete → Cleanup
+- ✅ **Context isolation** - Each instance has its own context
+- ✅ **Execution tracking** - Progress, status, metrics per instance
+- ✅ **Auto-cleanup** - Expired instances removed automatically
+
+**Key Insight:** Abilities are **self-contained, stateful instances**, not global singletons.
+
 ### 2. **Isolation & Safety**
 Every ability runs in isolation with:
 - ✅ **No ability-to-ability calls** (prevents infinite loops)
@@ -57,18 +67,30 @@ Abilities are first-class artifacts:
                          │
                          ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                    Pattern Matcher                          │
-│  • Checks all ability triggers                              │
-│  • Calculates confidence scores                             │
-│  • Extracts parameters from regex                           │
+│              STAGE 1: Regex Pattern Matcher                │
+│  • Fast keyword/pattern filtering (~1-5ms)                 │
+│  • Checks all ability triggers                             │
+│  • Returns 0-N candidate abilities                         │
+│  • Extracts parameters from regex                          │
+└────────────────────────┬────────────────────────────────────┘
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────────┐
+│              STAGE 2: LLM Intent Validator                 │
+│  • Smart semantic validation (~100-300ms)                  │
+│  • Validates each candidate with context awareness         │
+│  • Detects negation, wrong context, ambiguity              │
+│  • Returns best match with confidence + reasoning          │
+│  • Can suggest better abilities                            │
 └────────────────────────┬────────────────────────────────────┘
                          │
                          ▼
 ┌─────────────────────────────────────────────────────────────┐
 │                  Conflict Resolver                          │
-│  • Filters by confidence threshold (0.8)                    │
-│  • Picks highest confidence match                           │
-│  • Prompts user if ambiguous                                │
+│  • Filters by LLM confidence threshold (0.7)               │
+│  • Picks highest confidence match                          │
+│  • Prompts user if ambiguous                               │
+│  • Uses LLM reasoning to explain choice                    │
 └────────────────────────┬────────────────────────────────────┘
                          │
                          ▼
@@ -88,22 +110,593 @@ Abilities are first-class artifacts:
 
 ---
 
-## 🔄 Execution Flow
+## 🔄 Execution Flow (Updated Architecture)
 
-### Phase 1: Detection (Current - ✅ Implemented)
+### Complete Flow (Detection → Activation → Execution → Completion)
+
 ```
-User Message → Pattern Matcher → Ability Detected → Context Injected
+┌─────────────────────────────────────────────────────────────┐
+│ 1. DETECTION (chat.message hook - BEFORE Claude sees it)   │
+├─────────────────────────────────────────────────────────────┤
+│ User Message                                                │
+│     ↓                                                       │
+│ Regex Filter (1-5ms) → Candidates                          │
+│     ↓                                                       │
+│ LLM Validation (100-300ms) → Best Match                    │
+│     ↓                                                       │
+│ Ability Detected ✅                                         │
+└─────────────────────────────────────────────────────────────┘
+                         ↓
+┌─────────────────────────────────────────────────────────────┐
+│ 2. ACTIVATION (chat.message hook)                          │
+├─────────────────────────────────────────────────────────────┤
+│ Create Ability Instance                                    │
+│     ↓                                                       │
+│ Store in Session State                                     │
+│     ↓                                                       │
+│ Show Toast: "⚡ Ability Activated"                         │
+│     ↓                                                       │
+│ Status: 'active'                                           │
+└─────────────────────────────────────────────────────────────┘
+                         ↓
+┌─────────────────────────────────────────────────────────────┐
+│ 3. CONTEXT INJECTION (system.transform hook)               │
+├─────────────────────────────────────────────────────────────┤
+│ Get Active Instance from Session                           │
+│     ↓                                                       │
+│ Format Ability Context (hints, tools, constraints)         │
+│     ↓                                                       │
+│ Inject into System Prompt (NOT user message)               │
+│     ↓                                                       │
+│ Claude Receives Modified System Prompt                     │
+└─────────────────────────────────────────────────────────────┘
+                         ↓
+┌─────────────────────────────────────────────────────────────┐
+│ 4. EXECUTION (Claude responds with injected context)       │
+├─────────────────────────────────────────────────────────────┤
+│ If Handler: Execute TypeScript function                    │
+│     ↓                                                       │
+│ If Workflow: Execute steps sequentially                    │
+│     ↓                                                       │
+│ Track Progress, Prevent Drift                              │
+│     ↓                                                       │
+│ Update Instance Status                                     │
+└─────────────────────────────────────────────────────────────┘
+                         ↓
+┌─────────────────────────────────────────────────────────────┐
+│ 5. COMPLETION (workflow/handler completes)                 │
+├─────────────────────────────────────────────────────────────┤
+│ Mark Instance as 'completed'                               │
+│     ↓                                                       │
+│ Remove from Session State                                  │
+│     ↓                                                       │
+│ Clear Context from System Prompt                           │
+│     ↓                                                       │
+│ Show Toast: "✅ Ability Completed"                         │
+│     ↓                                                       │
+│ Log Metrics (duration, success, etc.)                      │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-### Phase 2: Handler Execution (Next - ⏳ To Build)
-```
-Ability Detected → Load Handler → Validate Input → Execute → Return Result
+### Key Architectural Decisions
+
+**1. System Prompt Injection (Not Message Injection)**
+```typescript
+// ❌ OLD: Modify user message (hacky)
+"chat.message": async (input, output) => {
+  textPart.text += `\n\n# Active Ability\n${context}`
+}
+
+// ✅ NEW: Inject into system prompt (clean)
+"chat.message": async (input, output) => {
+  const detection = await matcher.detectTrigger(userText, abilities)
+  if (detection.matched) {
+    instanceManager.activate(sessionId, detection.ability)
+  }
+}
+
+"experimental.chat.system.transform": async (input, output) => {
+  const instance = instanceManager.getActive(sessionId)
+  if (instance) {
+    output.system.push(formatAbilityContext(instance.ability))
+  }
+}
 ```
 
-### Phase 3: Workflow Orchestration (Future - ⏳ To Build)
+**Why System Prompt?**
+- ✅ User message unchanged (cleaner)
+- ✅ Context not visible in chat history
+- ✅ Can be updated/removed per turn
+- ✅ Better drift prevention
+- ✅ Cleaner separation of concerns
+
+**2. Instance-Based State Management**
+```typescript
+// Each ability activation = new instance
+const instance: AbilityInstance = {
+  id: generateId(),
+  ability: detectedAbility,
+  sessionId: sessionId,
+  activatedAt: Date.now(),
+  status: 'active',
+  context: { /* extracted params */ },
+  workflow: { /* workflow state */ }
+}
+
+// Store in session-specific state
+instanceManager.activate(sessionId, ability)
+
+// Retrieve active instance
+const active = instanceManager.getActive(sessionId)
+
+// Complete and cleanup
+instanceManager.complete(instance.id)
 ```
-Ability Detected → Load Workflow → Execute Steps → Track Progress → Complete
+
+**Why Instances?**
+- ✅ Isolated execution (no cross-contamination)
+- ✅ Lifecycle management (activate → complete)
+- ✅ Progress tracking (workflow state)
+- ✅ Auto-cleanup (expired instances)
+- ✅ Concurrent abilities (future)
+
+---
+
+## 🧠 LLM-Based Intent Validation (NEW)
+
+### Why LLM Validation?
+
+**Problem with Regex-Only:**
+- ❌ False positives (matches keywords without understanding context)
+- ❌ No negation detection ("I don't want to bake" still matches "bake")
+- ❌ No semantic understanding ("cookie storage" vs "baking cookies")
+- ❌ Can't suggest better abilities
+
+**Solution: Two-Stage Detection**
+- ✅ Stage 1 (Regex): Fast filtering (1-5ms)
+- ✅ Stage 2 (LLM): Smart validation (100-300ms)
+- ✅ Total latency: ~105-305ms (acceptable)
+- ✅ Cost: ~$0.00025 per validation (negligible)
+
+### Architecture
+
+```typescript
+// packages/plugin/src/llm-intent-validator.ts
+
+export class LLMIntentValidator {
+  /**
+   * Validate if user's message truly matches the ability's intent
+   */
+  async validateIntent(
+    userMessage: string,
+    ability: Ability,
+    allAbilities: Ability[]
+  ): Promise<IntentValidationResult> {
+    
+    // Build validation prompt
+    const prompt = `
+You are an intent validation system.
+
+User Message: "${userMessage}"
+
+Candidate Ability:
+  Name: ${ability.name}
+  Description: ${ability.description}
+  Examples: ${ability.triggers.flatMap(t => t.examples).join(', ')}
+
+Available Abilities:
+${allAbilities.map(a => `- ${a.name}: ${a.description}`).join('\n')}
+
+Determine if the user's message truly matches this ability's intent.
+
+Respond in JSON:
+{
+  "isMatch": true/false,
+  "confidence": 0.0-1.0,
+  "reasoning": "Brief explanation",
+  "suggestedAbility": "ability-name or null"
+}
+`
+    
+    // Call LLM (Claude Haiku for speed)
+    const response = await this.callLLM(prompt)
+    
+    // Parse and return
+    return this.parseValidationResponse(response)
+  }
+}
 ```
+
+### Enhanced Pattern Matcher
+
+```typescript
+// packages/plugin/src/pattern-matcher.ts
+
+export class PatternMatcher {
+  /**
+   * Two-stage detection: Regex filter + LLM validation
+   */
+  async detectTrigger(
+    message: string, 
+    abilities: Ability[],
+    options: {
+      useLLMValidation?: boolean
+      llmConfidenceThreshold?: number
+    } = {}
+  ): Promise<DetectionResult> {
+    
+    // STAGE 1: Regex filtering (fast)
+    const candidates = this.regexFilter(message, abilities)
+    
+    if (candidates.length === 0) {
+      return { matched: false, ability: null, confidence: 0 }
+    }
+
+    // Skip LLM if only one candidate with high confidence
+    if (candidates.length === 1 && candidates[0].confidence > 0.9) {
+      return candidates[0]
+    }
+
+    // STAGE 2: LLM validation (smart)
+    if (options.useLLMValidation && this.llmValidator) {
+      return await this.llmValidation(
+        message, 
+        candidates, 
+        abilities, 
+        options.llmConfidenceThreshold || 0.7
+      )
+    }
+
+    // Fallback: Return best regex match
+    return candidates[0]
+  }
+}
+```
+
+### Ability Search/Discovery
+
+```typescript
+// packages/plugin/src/ability-search.ts
+
+export class AbilitySearchEngine {
+  /**
+   * Search for abilities that match user's intent
+   * Allows Claude to discover abilities dynamically
+   */
+  async searchAbilities(
+    query: string,
+    abilities: Ability[],
+    topK: number = 3
+  ): Promise<AbilitySearchResult[]> {
+    
+    const prompt = `
+You are an ability search engine.
+
+User Query: "${query}"
+
+Available Abilities:
+${abilities.map((a, i) => `
+${i + 1}. ${a.name}
+   Description: ${a.description}
+   Examples: ${a.triggers.flatMap(t => t.examples).join(', ')}
+`).join('\n')}
+
+Find the top ${topK} abilities that best match the query.
+
+Respond in JSON:
+{
+  "results": [
+    {
+      "abilityName": "ability-name",
+      "relevance": 0.0-1.0,
+      "reasoning": "Why this ability matches"
+    }
+  ]
+}
+`
+    
+    const response = await this.callLLM(prompt)
+    const parsed = JSON.parse(response)
+    
+    return parsed.results.map(r => ({
+      ability: abilities.find(a => a.name === r.abilityName)!,
+      relevance: r.relevance,
+      reasoning: r.reasoning
+    }))
+  }
+}
+```
+
+### Configuration
+
+```json
+{
+  "llmValidation": {
+    "enabled": true,
+    "threshold": 0.7,
+    "model": "claude-3-haiku-20240307",
+    "maxCandidates": 3,
+    "timeout": 5000,
+    "fallbackToRegex": true,
+    "caching": {
+      "enabled": true,
+      "ttl": 3600000
+    }
+  },
+  
+  "abilitySearch": {
+    "enabled": true,
+    "topK": 3,
+    "caching": {
+      "enabled": true,
+      "ttl": 3600000
+    }
+  }
+}
+```
+
+### Performance Optimization
+
+**Caching Strategy:**
+```typescript
+// Cache LLM validations to reduce API calls
+const cacheKey = `${userMessage}:${ability.name}`
+const cached = cache.get(cacheKey)
+if (cached) {
+  return cached // ~0ms (instant)
+}
+
+const result = await llmValidator.validateIntent(...)
+cache.set(cacheKey, result, { ttl: 3600000 }) // 1 hour
+return result
+```
+
+**Skip LLM for High-Confidence Regex:**
+```typescript
+// If regex confidence > 0.9, skip LLM validation
+if (candidates.length === 1 && candidates[0].confidence > 0.9) {
+  return candidates[0] // Save ~100-300ms
+}
+```
+
+**Validate Only Top Candidates:**
+```typescript
+// Validate only top 3 candidates (not all)
+const topCandidates = candidates.slice(0, 3)
+const validations = await Promise.all(
+  topCandidates.map(c => llmValidator.validateIntent(...))
+)
+```
+
+### Benefits
+
+1. **Smarter Detection**
+   - Understands context and semantics
+   - Detects negation ("I don't want to...")
+   - Prevents false positives
+   - Suggests better abilities
+
+2. **Ability Discovery**
+   - Claude can search abilities dynamically
+   - No need to remember all abilities
+   - Natural language queries work
+
+3. **Better UX**
+   - Fewer wrong ability activations
+   - More accurate intent detection
+   - Claude can explain why an ability was chosen
+
+4. **Extensible**
+   - Easy to add new abilities (LLM learns from examples)
+   - No complex regex engineering
+   - Natural language patterns work better
+
+---
+
+## 🎯 Context Drift Prevention (CRITICAL FEATURE)
+
+### The Problem: Context Drift
+
+```
+User: "Create a login component"
+    ↓
+Claude: "I'll create a login component..."
+    ↓
+Claude: "Now let me also add authentication..." ❌ DRIFT!
+    ↓
+Claude: "And I should add a database..." ❌ DRIFT!
+    ↓
+Claude: "And deploy to production..." ❌ DRIFT!
+    ↓
+Result: Claude went way beyond the original task!
+```
+
+### How Abilities Prevent Drift
+
+**1. Focused System Prompt Injection**
+
+```typescript
+// When ability activates, inject focused context
+"experimental.chat.system.transform": async (input, output) => {
+  const instance = instanceManager.getActive(sessionId)
+  
+  if (instance) {
+    output.system.push(`
+# ⚡ Active Ability: ${instance.ability.name}
+
+## Context Hints:
+${instance.ability.context.hints.map(h => `- ${h}`).join('\n')}
+
+## Constraints:
+${instance.ability.context.constraints.map(c => `- ${c}`).join('\n')}
+
+⚠️ IMPORTANT:
+- Focus ONLY on the task described above
+- Do NOT add features not explicitly requested
+- Do NOT start new tasks without user approval
+- Ask user before deviating from the plan
+`)
+  }
+}
+```
+
+**Example:**
+```yaml
+name: create-component
+context:
+  hints:
+    - User wants to create a React component
+    - Focus ONLY on component creation
+    - Do NOT add authentication, database, or deployment
+  
+  constraints:
+    - Only create component files (*.tsx, *.test.tsx)
+    - Do not modify other parts of the codebase
+    - Ask user before adding extra features
+    - Stay focused on component creation
+```
+
+**Result:**
+```
+User: "Create a login component"
+    ↓
+System Prompt: "Focus ONLY on component creation. Do NOT add auth/db/deployment."
+    ↓
+Claude: "I'll create LoginComponent.tsx and LoginComponent.test.tsx"
+    ↓
+Claude: "Component created. Would you like me to add authentication?" ✅ ASKS FIRST!
+    ↓
+Result: Claude stays focused, asks before deviating!
+```
+
+**2. Workflow Enforcement**
+
+```typescript
+// If ability has workflow, inject workflow state into system prompt
+if (instance.workflow) {
+  output.system.push(`
+⚠️ WORKFLOW IN PROGRESS: ${instance.ability.name}
+
+Current Step: ${instance.workflow.currentStep.name} (${instance.workflow.currentStepIndex + 1}/${instance.workflow.totalSteps})
+Completed Steps: ${instance.workflow.completedSteps.join(', ')}
+Remaining Steps: ${instance.workflow.remainingSteps.join(', ')}
+
+CRITICAL RULES:
+- Complete current step before proceeding
+- Do NOT skip steps or change order
+- Do NOT start new tasks outside this workflow
+- Do NOT deviate from the workflow plan
+- Ask user before adding steps not in the workflow
+`)
+}
+```
+
+**Example:**
+```yaml
+name: deploy-production
+workflow:
+  enforceOrder: true
+  allowDeviation: false
+  
+  steps:
+    - name: run-tests
+      description: Run full test suite
+    - name: build-app
+      description: Build production bundle
+    - name: deploy
+      description: Deploy to production server
+```
+
+**Result:**
+```
+User: "Deploy to production"
+    ↓
+System Prompt: "WORKFLOW IN PROGRESS. Current: run-tests (1/3). Do NOT skip steps."
+    ↓
+Claude: "Running tests..." ✅
+    ↓
+System Prompt: "WORKFLOW IN PROGRESS. Current: build-app (2/3). Do NOT skip steps."
+    ↓
+Claude: "Building app..." ✅
+    ↓
+System Prompt: "WORKFLOW IN PROGRESS. Current: deploy (3/3). Do NOT skip steps."
+    ↓
+Claude: "Deploying..." ✅
+    ↓
+Result: Claude follows workflow exactly, no drift!
+```
+
+**3. Drift Detection (Already Implemented)**
+
+```typescript
+// From workflow/drift-prevention.ts
+const driftCheck = orchestrator.getDriftPrevention().shouldBlockAction(
+  sessionId,
+  userText,
+  abilities
+)
+
+if (driftCheck.blocked) {
+  // Inject warning into system prompt
+  output.system.push(`
+⚠️ DRIFT DETECTED
+
+Workflow in progress: ${driftCheck.workflow.abilityName}
+Current step: ${driftCheck.workflow.currentStepName}
+User message: "${userText}"
+
+IMPORTANT:
+- This message appears unrelated to the current workflow
+- Complete the current workflow before starting new tasks
+- If user wants to cancel, ask them explicitly
+- Do NOT start new abilities while workflow is active
+
+Suggested response: "${driftCheck.suggestion}"
+`)
+  
+  // Block new ability activation
+  return
+}
+```
+
+**Example:**
+```
+User: "Deploy to production"
+    ↓
+Workflow starts: deploy-production (step 1/3: run-tests)
+    ↓
+User: "Create a new component" ❌ UNRELATED!
+    ↓
+Drift Detection: "User message unrelated to deploy workflow"
+    ↓
+System Prompt: "⚠️ DRIFT DETECTED. Workflow in progress. Complete or cancel first."
+    ↓
+Claude: "I notice you're asking about creating a component, but we're currently deploying to production. Would you like me to finish the deployment first, or cancel it?" ✅
+    ↓
+Result: Claude catches drift, asks user to clarify!
+```
+
+### Benefits
+
+1. **Focused Execution**
+   - Abilities inject focused context
+   - Claude stays on task
+   - No over-engineering
+
+2. **Workflow Enforcement**
+   - Steps executed in order
+   - No skipping or deviating
+   - Progress tracked
+
+3. **Drift Detection**
+   - Unrelated messages caught
+   - User asked to clarify
+   - Workflow protected
+
+4. **Better UX**
+   - Predictable behavior
+   - Faster execution
+   - Less confusion
 
 ---
 

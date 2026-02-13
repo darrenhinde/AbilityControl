@@ -1,0 +1,25 @@
+name: test-ability
+description: Simple test ability to verify context files work
+
+triggers:
+  - pattern: 'test ability'
+    examples:
+      - "test ability"
+
+context:
+  hints:
+    - "This is a test ability with context files"
+    - "You should see the test context file content below"
+  
+  files:
+    - path: "context/test-context.md"
+      description: "Test context file"
+  
+  constraints:
+    - "Respond with 'Test successful!' and summarize the context file content"
+
+tools:
+  - name: read
+    description: "Read files"
+
+timeout: 30000

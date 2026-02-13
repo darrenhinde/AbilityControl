@@ -1,0 +1,54 @@
+name: testing-assistant
+version: 1.0.0
+description: Helps write tests and follow testing best practices
+
+triggers:
+  - pattern: '(write|create|add|generate)\s+(a\s+)?(test|tests|unit test|integration test)'
+    confidence: 0.9
+    examples:
+      - "write a test"
+      - "create tests"
+      - "add unit tests"
+      - "generate integration tests"
+
+  - pattern: '(test|testing)\s+(this|my|the)?\s*(code|function|component)?'
+    confidence: 0.8
+    examples:
+      - "test this code"
+      - "testing my function"
+      - "test the component"
+
+  - pattern: 'how\s+to\s+test'
+    confidence: 0.85
+    examples:
+      - "how to test this"
+      - "how to test async functions"
+
+context:
+  hints:
+    - "User wants to write tests or learn about testing"
+    - "Follow the testing methodology from the guide below"
+    - "Use AAA (Arrange-Act-Assert) or Given-When-Then patterns"
+    - "Write clear, descriptive test names"
+  
+  files:
+    - path: "context/testing-guide.md"
+      description: "Comprehensive testing methodology and best practices"
+  
+  constraints:
+    - "Follow testing best practices from the guide"
+    - "Write descriptive test names that explain what is being tested"
+    - "Test both success and failure cases"
+    - "Keep tests simple and focused on one thing"
+    - "Mock external dependencies"
+    - "Use appropriate testing patterns (AAA or Given-When-Then)"
+
+tools:
+  - name: read
+    description: "Read code to test"
+  - name: write
+    description: "Write test files"
+  - name: bash
+    description: "Run tests"
+
+timeout: 60000

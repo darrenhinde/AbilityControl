@@ -5,7 +5,7 @@
 
 ---
 
-## 📋 Phase 1: Foundation ✅ COMPLETE
+## 📋 Phase 1: Foundation ✅ COMPLETE (Needs Refactoring)
 
 ### Core Plugin
 - [x] Pattern detection (regex-based)
@@ -13,6 +13,20 @@
 - [x] Toast notifications
 - [x] File-based logging
 - [x] Plugin hooks (chat.message, event)
+
+### ⚠️ Refactoring Needed (Architecture Update)
+- [ ] **Move from message injection to system prompt injection**
+  - [ ] Remove context injection from `chat.message` hook
+  - [ ] Implement context injection in `experimental.chat.system.transform` hook
+  - [ ] Keep detection in `chat.message` hook
+  - [ ] Store detected ability in session state (not inject into message)
+
+- [ ] **Implement instance-based state management**
+  - [ ] Create `AbilityInstanceManager` class
+  - [ ] Define `AbilityInstance` interface
+  - [ ] Implement `activate()`, `getActive()`, `complete()` methods
+  - [ ] Add auto-cleanup for expired instances
+  - [ ] Store instances per session (isolated)
 
 ### Configuration System
 - [x] Config schema (Zod)
@@ -38,6 +52,253 @@
 - [x] Delete old .abilities/ directory
 - [x] Fix config loader path
 - [x] Rebuild plugin and CLI
+
+---
+
+## 🏗️ Phase 1.1: Architecture Refactoring ⏳ NEW
+
+**Goal:** Refactor to system prompt injection + instance-based state  
+**Timeline:** 1 week  
+**Status:** Not started  
+**Priority:** CRITICAL (Foundation for all other features)
+
+### 1.1.1 Ability Instance Manager
+- [ ] **Core Manager**
+  - [ ] Create `AbilityInstanceManager` class
+  - [ ] Define `AbilityInstance` interface
+  - [ ] Implement `activate(sessionId, ability)` method
+  - [ ] Implement `getActive(sessionId)` method
+  - [ ] Implement `complete(instanceId)` method
+  - [ ] Implement `cancel(instanceId)` method
+  - [ ] Implement `cleanup()` method (remove expired)
+
+- [ ] **Instance Storage**
+  - [ ] In-memory Map: `sessionId → AbilityInstance[]`
+  - [ ] Support multiple instances per session (future)
+  - [ ] Auto-cleanup expired instances (timeout)
+  - [ ] Persist to disk for recovery (optional)
+
+- [ ] **Instance Lifecycle**
+  - [ ] Status: 'active' | 'completed' | 'cancelled' | 'failed'
+  - [ ] Track activatedAt, expiresAt timestamps
+  - [ ] Track workflow state (if workflow)
+  - [ ] Track execution metrics (duration, success, etc.)
+
+### 1.1.2 System Prompt Injection
+- [ ] **Refactor Context Injection**
+  - [ ] Remove context injection from `chat.message` hook
+  - [ ] Implement `experimental.chat.system.transform` hook
+  - [ ] Get active instance from session state
+  - [ ] Format ability context (hints, tools, constraints)
+  - [ ] Inject into `output.system` array
+  - [ ] Keep user message unchanged
+
+- [ ] **Context Formatter**
+  - [ ] Format ability context as markdown
+  - [ ] Include ability name, description
+  - [ ] Include context hints
+  - [ ] Include available tools
+  - [ ] Include constraints
+  - [ ] Include workflow state (if active)
+  - [ ] Include drift prevention warnings (if needed)
+
+- [ ] **Drift Prevention in System Prompt**
+  - [ ] Inject workflow state into system prompt
+  - [ ] Add "WORKFLOW IN PROGRESS" warning
+  - [ ] Add "Do NOT deviate" instructions
+  - [ ] Add current step, remaining steps
+  - [ ] Add drift detection warnings
+
+### 1.1.3 Detection Flow Update
+- [ ] **Update chat.message Hook**
+  - [ ] Keep pattern detection (regex + LLM)
+  - [ ] Create ability instance on detection
+  - [ ] Store instance in session state
+  - [ ] Show toast notification
+  - [ ] Do NOT inject context into message
+  - [ ] Log detection event
+
+- [ ] **Session State Management**
+  - [ ] Store current ability instance per session
+  - [ ] Support retrieving active instance
+  - [ ] Support clearing instance on completion
+  - [ ] Support cancelling instance
+
+### 1.1.4 Testing
+- [ ] **Unit Tests**
+  - [ ] Test `AbilityInstanceManager` methods
+  - [ ] Test instance lifecycle (activate → complete)
+  - [ ] Test auto-cleanup (expired instances)
+  - [ ] Test system prompt injection
+  - [ ] Test context formatting
+
+- [ ] **Integration Tests**
+  - [ ] Test full flow (detection → activation → injection → completion)
+  - [ ] Test with real abilities
+  - [ ] Test drift prevention
+  - [ ] Test workflow enforcement
+
+### 1.1.5 Documentation
+- [ ] Update README with new architecture
+- [ ] Update ARCHITECTURE.md (already done)
+- [ ] Update VISION.md (already done)
+- [ ] Add migration guide (old → new architecture)
+
+---
+
+## 🧠 Phase 1.5: LLM-Based Intent Validation ⏳ NEW
+
+**Goal:** Smart intent detection with LLM validation  
+**Timeline:** 2 weeks  
+**Status:** Not started  
+**Priority:** HIGH (Revolutionary feature)  
+**Depends On:** Phase 1.1 (Architecture Refactoring)
+
+### 1.5.1 LLM Intent Validator
+- [ ] **Core Validator**
+  - [ ] Create `LLMIntentValidator` class
+  - [ ] Implement `validateIntent()` method
+  - [ ] Build validation prompt template
+  - [ ] Call LLM API (Claude Haiku for speed)
+  - [ ] Parse JSON response
+  - [ ] Handle API errors gracefully
+  - [ ] Fallback to regex on LLM failure
+
+- [ ] **Validation Result**
+  - [ ] Define `IntentValidationResult` interface
+  - [ ] `isMatch: boolean` - Does intent match?
+  - [ ] `confidence: number` - 0.0-1.0 confidence score
+  - [ ] `reasoning: string` - Why it matched/didn't match
+  - [ ] `suggestedAbility?: string` - Better ability if available
+
+- [ ] **Prompt Engineering**
+  - [ ] Design effective validation prompt
+  - [ ] Include user message
+  - [ ] Include ability description + examples
+  - [ ] Include all available abilities (for suggestions)
+  - [ ] Request JSON response format
+  - [ ] Add few-shot examples (negation, wrong context, etc.)
+
+### 1.5.2 Enhanced Pattern Matcher
+- [ ] **Two-Stage Detection**
+  - [ ] Update `PatternMatcher` to support LLM validation
+  - [ ] Stage 1: Regex filter (existing code)
+  - [ ] Stage 2: LLM validation (new)
+  - [ ] Return best match with LLM confidence + reasoning
+  - [ ] Add `llmReasoning` field to `DetectionResult`
+
+- [ ] **Optimization**
+  - [ ] Skip LLM for single candidate with high regex confidence (>0.9)
+  - [ ] Validate only top 3 candidates (not all)
+  - [ ] Parallel validation (Promise.all)
+  - [ ] Timeout handling (5s max)
+
+- [ ] **Configuration**
+  - [ ] Add `llmValidation.enabled` config
+  - [ ] Add `llmValidation.threshold` config (default: 0.7)
+  - [ ] Add `llmValidation.model` config (default: claude-3-haiku)
+  - [ ] Add `llmValidation.maxCandidates` config (default: 3)
+  - [ ] Add `llmValidation.timeout` config (default: 5000ms)
+  - [ ] Add `llmValidation.fallbackToRegex` config (default: true)
+
+### 1.5.3 Ability Search Engine
+- [ ] **Core Search**
+  - [ ] Create `AbilitySearchEngine` class
+  - [ ] Implement `searchAbilities()` method
+  - [ ] Build search prompt template
+  - [ ] Call LLM API
+  - [ ] Parse search results
+  - [ ] Return top K abilities with relevance scores
+
+- [ ] **Search Result**
+  - [ ] Define `AbilitySearchResult` interface
+  - [ ] `ability: Ability` - Matched ability
+  - [ ] `relevance: number` - 0.0-1.0 relevance score
+  - [ ] `reasoning: string` - Why it's relevant
+
+- [ ] **Fallback Search**
+  - [ ] Implement keyword-based search (fallback)
+  - [ ] Search in ability name
+  - [ ] Search in description
+  - [ ] Search in examples
+  - [ ] Calculate simple relevance score
+
+- [ ] **Configuration**
+  - [ ] Add `abilitySearch.enabled` config
+  - [ ] Add `abilitySearch.topK` config (default: 3)
+
+### 1.5.4 Caching System
+- [ ] **LLM Response Cache**
+  - [ ] Create simple in-memory cache
+  - [ ] Cache key: `${userMessage}:${abilityName}`
+  - [ ] TTL: 1 hour (configurable)
+  - [ ] Cache validation results
+  - [ ] Cache search results
+  - [ ] Clear cache on ability changes
+
+- [ ] **Configuration**
+  - [ ] Add `llmValidation.caching.enabled` config
+  - [ ] Add `llmValidation.caching.ttl` config (default: 3600000ms)
+  - [ ] Add `abilitySearch.caching.enabled` config
+  - [ ] Add `abilitySearch.caching.ttl` config
+
+### 1.5.5 Integration
+- [ ] **Plugin Integration**
+  - [ ] Initialize `LLMIntentValidator` in plugin
+  - [ ] Initialize `AbilitySearchEngine` in plugin
+  - [ ] Pass to `PatternMatcher` constructor
+  - [ ] Enable LLM validation in `detectTrigger()` call
+  - [ ] Log LLM reasoning in ability detection
+
+- [ ] **Logging**
+  - [ ] Log LLM validation requests
+  - [ ] Log LLM validation results
+  - [ ] Log LLM reasoning
+  - [ ] Log suggested abilities
+  - [ ] Log cache hits/misses
+  - [ ] Log API errors
+
+### 1.5.6 Testing
+- [ ] **Unit Tests**
+  - [ ] Test `LLMIntentValidator.validateIntent()`
+  - [ ] Test negation detection ("I don't want to...")
+  - [ ] Test wrong context detection ("cookie storage" vs "baking")
+  - [ ] Test suggested abilities
+  - [ ] Test `AbilitySearchEngine.searchAbilities()`
+  - [ ] Test caching (hit/miss)
+  - [ ] Test fallback to regex on LLM failure
+
+- [ ] **Integration Tests**
+  - [ ] Test full two-stage detection flow
+  - [ ] Test with real abilities
+  - [ ] Test performance (latency < 500ms)
+  - [ ] Test cost (track API calls)
+
+- [ ] **Example Scenarios**
+  - [ ] "I want to bake cookies" → cookie-helper (correct)
+  - [ ] "I don't want to bake cookies" → no match (negation)
+  - [ ] "How do I store cookies in browser?" → web-storage (better match)
+  - [ ] "deploy to production" → deploy-production (search)
+
+### 1.5.7 Documentation
+- [ ] **LLM Validation Guide**
+  - [ ] How it works (two-stage detection)
+  - [ ] Configuration options
+  - [ ] Performance & cost
+  - [ ] Caching strategy
+  - [ ] Fallback behavior
+
+- [ ] **Ability Search Guide**
+  - [ ] How to search abilities
+  - [ ] Search query examples
+  - [ ] Relevance scoring
+  - [ ] Integration with Claude
+
+- [ ] **Examples**
+  - [ ] Negation detection example
+  - [ ] Wrong context example
+  - [ ] Suggested ability example
+  - [ ] Ability search example
 
 ---
 

@@ -43,17 +43,62 @@ export const HandlerSchema = z.object({
   timeout: z.number().optional(),
 })
 
+export const ConfirmationOptionSchema = z.object({
+  label: z.string(),
+  value: z.string(),
+  action: z.enum(['continue', 'stop'])
+})
+
+export const WorkflowStepFailureHandlerSchema = z.object({
+  action: z.enum(['stop', 'rollback', 'continue']),
+  message: z.string().optional(),
+  rollbackHandler: z.string().optional()
+})
+
+export const WorkflowStepSuccessHandlerSchema = z.object({
+  message: z.string().optional(),
+  continueToNext: z.boolean().optional()
+})
+
 export const WorkflowStepSchema = z.object({
   name: z.string(),
-  handler: z.string(),
+  description: z.string().optional(),
+  required: z.boolean().optional(),
+  type: z.enum(['handler', 'user-confirmation', 'subagent']).optional(),
+  
+  // Handler execution
+  handler: z.string().optional(),
+  timeout: z.number().optional(),
+  
+  // User confirmation
+  prompt: z.string().optional(),
+  options: z.array(ConfirmationOptionSchema).optional(),
+  
+  // Sub-agent delegation
+  subagent: z.string().optional(),
+  subagentPrompt: z.string().optional(),
+  
+  // Failure/success handling
+  on_failure: WorkflowStepFailureHandlerSchema.optional(),
+  on_success: WorkflowStepSuccessHandlerSchema.optional(),
+  
+  // Legacy fields
   depends_on: z.array(z.string()).optional(),
   params: z.record(z.any()).optional(),
   estimatedDuration: z.number().optional(),
 })
 
 export const WorkflowSchema = z.object({
+  // Enforcement settings
+  enforceOrder: z.boolean().optional(),
+  allowInterruption: z.boolean().optional(),
+  allowDeviation: z.boolean().optional(),
+  
+  // Legacy/optional settings
   trackProgress: z.boolean().optional(),
   createTask: z.boolean().optional(),
+  
+  // Steps
   steps: z.array(WorkflowStepSchema),
 })
 

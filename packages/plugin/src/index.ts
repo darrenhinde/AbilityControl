@@ -1,10 +1,12 @@
 import type { Plugin } from "@opencode-ai/plugin"
-import { join } from "path"
+import { join, dirname } from "path"
 import { AbilityLoader } from "./ability-loader"
 import { PatternMatcher } from "./pattern-matcher"
 import { ContextFormatter } from "./context-formatter"
+import { ContextFileLoader, type LoadedContextFile } from "./context-file-loader"
 import { AbilityControlLogger } from "./logger"
 import { ConfigLoader } from "./config-loader"
+import { WorkflowOrchestrator } from "./workflow/orchestrator"
 import type { Ability } from "./types"
 
 /**
@@ -18,7 +20,9 @@ const AbilityControl: Plugin = async (ctx) => {
   const loader = new AbilityLoader()
   const matcher = new PatternMatcher()
   const formatter = new ContextFormatter()
+  const fileLoader = new ContextFileLoader()
   const configLoader = new ConfigLoader()
+  const orchestrator = new WorkflowOrchestrator()
   
   // Load user configuration
   const config = await configLoader.loadConfig(directory)
@@ -36,6 +40,7 @@ const AbilityControl: Plugin = async (ctx) => {
   
   let abilities: Ability[] = []
   let currentAbilityContext: string | null = null // Store the current ability context
+  let currentSessionID: string = sessionID // Track current session ID
 
   // Load abilities from multiple sources
   try {
@@ -57,7 +62,8 @@ const AbilityControl: Plugin = async (ctx) => {
     })
     
     // 2. Load custom abilities from configured directories
-    const abilityDirs = configLoader.getAbilityDirectories(config, directory)
+    const opencodeDir = join(directory, ".opencode")
+    const abilityDirs = configLoader.getAbilityDirectories(config, opencodeDir)
     const customAbilities = await loader.loadAbilitiesFromDirectories(abilityDirs)
     
     await logger.log("info", "✅ Custom abilities loaded", {
@@ -88,8 +94,26 @@ const AbilityControl: Plugin = async (ctx) => {
 
   return {
     /**
-     * CRITICAL: Inject ability context into user messages BEFORE they're sent to Claude
-     * This hook fires when a message is about to be sent, allowing us to append context
+     * ⚠️ ARCHITECTURE UPDATE NEEDED:
+     * 
+     * CURRENT (Phase 1 - Working but needs refactoring):
+     * - Detects ability in chat.message hook
+     * - Injects context into user message (hacky)
+     * - Context visible in chat history
+     * 
+     * NEW (Phase 1.1 - Recommended architecture):
+     * - Detect ability in chat.message hook
+     * - Create ability instance, store in session state
+     * - Show toast notification
+     * - Do NOT inject context into message
+     * - Inject context in experimental.chat.system.transform hook
+     * 
+     * Benefits:
+     * - Cleaner architecture (system prompt injection)
+     * - User message unchanged
+     * - Context not visible in chat history
+     * - Better drift prevention
+     * - Instance-based state management
      */
     "chat.message": async (input, output) => {
       await logger.log("debug", "🔧 chat.message hook called", {
@@ -97,6 +121,9 @@ const AbilityControl: Plugin = async (ctx) => {
         messageID: input.messageID,
         partsCount: output.parts.length
       })
+
+      // Update current session ID
+      currentSessionID = input.sessionID
 
       // Get the user's message text from the parts (using any to bypass type checking)
       const parts = output.parts as any[]
@@ -109,6 +136,49 @@ const AbilityControl: Plugin = async (ctx) => {
       const userText = textPart.text as string
       await logger.log("debug", "📝 Processing user message", { text: userText })
 
+      // DRIFT PREVENTION: Check for active workflows before processing new abilities
+      const driftCheck = orchestrator.getDriftPrevention().shouldBlockAction(
+        input.sessionID,
+        userText,
+        abilities as any // Type cast - plugin Ability type is compatible with shared Ability type
+      )
+
+      if (driftCheck.blocked) {
+        await logger.log("warn", "⚠️ Workflow in progress - blocking unrelated action", {
+          workflow: driftCheck.workflow?.abilityName,
+          currentStep: driftCheck.workflow?.currentStepName,
+          userMessage: userText,
+          reason: driftCheck.reason
+        })
+
+        // Show warning toast to user
+        await client.tui.showToast({
+          body: {
+            title: "⚠️ Workflow In Progress",
+            message: driftCheck.suggestion || "Please complete current workflow first",
+            variant: "warning"
+          }
+        }).catch(() => {})
+
+        // Inject warning into message to inform Claude
+        const workflow = driftCheck.workflow
+        textPart.text = `⚠️ WORKFLOW IN PROGRESS: ${workflow?.abilityName || 'Unknown'}
+
+**Current Step:** ${workflow?.currentStepName || 'Unknown'} (${(workflow?.currentStepIndex ?? 0) + 1}/${workflow?.totalSteps || 0})
+**Progress:** ${workflow?.progress || 0}%
+
+${driftCheck.suggestion}
+
+---
+
+**User message:** ${userText}
+
+**IMPORTANT:** Do not start new tasks. Either help with the current workflow or ask the user to cancel it first.`
+
+        await logger.log("info", "✅ Drift prevention warning injected into message")
+        return // Don't process new ability detection
+      }
+
       // Detect matching ability
       const detection = matcher.detectTrigger(userText, abilities)
       
@@ -118,11 +188,110 @@ const AbilityControl: Plugin = async (ctx) => {
         await logger.log("info", "🎯 ABILITY DETECTED in chat.message hook", {
           ability: ability.name,
           confidence: detection.confidence,
+          hasWorkflow: !!ability.workflow,
           userMessage: userText
         })
 
-        // Format the ability context
-        const context = formatter.formatAbilityContext(ability)
+        // CHECK IF ABILITY HAS WORKFLOW
+        if (ability.workflow) {
+          await logger.log("info", "🔄 Starting workflow execution", {
+            ability: ability.name,
+            steps: ability.workflow.steps.length,
+            enforceOrder: ability.workflow.enforceOrder,
+            allowInterruption: ability.workflow.allowInterruption
+          })
+
+          try {
+            // Start workflow execution
+            const result = await orchestrator.startWorkflow(
+              ability as any, // Type cast
+              input.sessionID,
+              detection.extractedParams || {},
+              client,
+              logger
+            )
+
+            if (result.status === 'completed') {
+              await logger.log("info", "✅ Workflow completed successfully", {
+                workflowId: result.workflowId,
+                completedSteps: result.completedSteps,
+                duration: result.duration
+              })
+
+              await client.tui.showToast({
+                body: {
+                  title: "✅ Workflow Complete",
+                  message: `${ability.name} completed successfully`,
+                  variant: "success"
+                }
+              }).catch(() => {})
+
+              // Inject success message
+              textPart.text += `\n\n---\n\n✅ **Workflow Completed:** ${ability.name}\n\n**Steps Completed:** ${result.completedSteps.join(', ')}\n**Duration:** ${Math.round(result.duration / 1000)}s`
+            } else if (result.status === 'failed') {
+              await logger.log("error", "❌ Workflow failed", {
+                workflowId: result.workflowId,
+                error: result.error,
+                completedSteps: result.completedSteps,
+                failedSteps: result.failedSteps
+              })
+
+              await client.tui.showToast({
+                body: {
+                  title: "❌ Workflow Failed",
+                  message: result.error || 'Unknown error',
+                  variant: "error"
+                }
+              }).catch(() => {})
+
+              // Inject failure message
+              textPart.text += `\n\n---\n\n❌ **Workflow Failed:** ${ability.name}\n\n**Error:** ${result.error}\n**Completed Steps:** ${result.completedSteps.join(', ')}\n**Failed Steps:** ${result.failedSteps.join(', ')}`
+            }
+
+            await logger.log("info", "✅ Workflow result injected into message")
+            return // Don't inject context for workflow abilities
+          } catch (error) {
+            await logger.logError("workflow execution", error)
+            
+            await client.tui.showToast({
+              body: {
+                title: "❌ Workflow Error",
+                message: error instanceof Error ? error.message : 'Unknown error',
+                variant: "error"
+              }
+            }).catch(() => {})
+
+            // Inject error message
+            textPart.text += `\n\n---\n\n❌ **Workflow Error:** ${error instanceof Error ? error.message : 'Unknown error'}`
+            return
+          }
+        }
+
+        // STANDARD ABILITY (NO WORKFLOW): Load context and inject
+        // Load context files if specified
+        let loadedFiles: LoadedContextFile[] = []
+        if (ability.context?.files && ability.context.files.length > 0) {
+          // Use the ability's source directory for resolving context file paths
+          const abilityDir = ability._sourceDir || join(__dirname, "..", "abilities")
+          loadedFiles = await fileLoader.loadContextFiles(
+            ability.context.files,
+            abilityDir
+          )
+          
+          const filesLoaded = loadedFiles.filter(f => f.loaded).length
+          const totalTokens = loadedFiles.reduce((sum, f) => sum + f.tokens, 0)
+          
+          await logger.log("info", "📄 Context files loaded", {
+            ability: ability.name,
+            filesRequested: ability.context.files.length,
+            filesLoaded,
+            filesFailed: ability.context.files.length - filesLoaded,
+            totalTokens
+          })
+        }
+
+        // Format the ability context with loaded files
+        const context = formatter.formatAbilityContext(ability, loadedFiles)
         currentAbilityContext = context
 
         // Show toast notification
@@ -237,6 +406,28 @@ const AbilityControl: Plugin = async (ctx) => {
             // Log the detection
             await logger.logAbilityDetection(ability.name, detection.confidence, userText)
 
+            // Load context files if specified
+            let loadedFiles: LoadedContextFile[] = []
+            if (ability.context?.files && ability.context.files.length > 0) {
+              // Use the ability's source directory for resolving context file paths
+              const abilityDir = ability._sourceDir || join(__dirname, "..", "abilities")
+              loadedFiles = await fileLoader.loadContextFiles(
+                ability.context.files,
+                abilityDir
+              )
+              
+              const filesLoaded = loadedFiles.filter(f => f.loaded).length
+              const totalTokens = loadedFiles.reduce((sum, f) => sum + f.tokens, 0)
+              
+              await logger.log("info", "📄 Context files loaded", {
+                ability: ability.name,
+                filesRequested: ability.context.files.length,
+                filesLoaded,
+                filesFailed: ability.context.files.length - filesLoaded,
+                totalTokens
+              })
+            }
+
             // Show toast notification
             await client.tui.showToast({
               body: {
@@ -246,8 +437,8 @@ const AbilityControl: Plugin = async (ctx) => {
               }
             }).catch(() => {})
 
-            // Format the ability context for logging/future use
-            const context = formatter.formatAbilityContext(ability)
+            // Format the ability context with loaded files
+            const context = formatter.formatAbilityContext(ability, loadedFiles)
             currentAbilityContext = context // Store for injection into system prompt
             await logger.log("info", "Ability context prepared", { context })
             
@@ -281,9 +472,27 @@ const AbilityControl: Plugin = async (ctx) => {
     },
 
     /**
-     * OPTION 1 (IMPLEMENTED): System Prompt Injection
-     * Inject ability context into Claude's system prompt
-     * This is the cleanest approach - the ability context becomes part of Claude's instructions
+     * ✅ RECOMMENDED APPROACH: System Prompt Injection
+     * 
+     * This is the CORRECT way to inject ability context:
+     * - Get active ability instance from session state
+     * - Format ability context (hints, tools, constraints)
+     * - Inject into output.system (NOT user message)
+     * - Include workflow state if active
+     * - Include drift prevention warnings if needed
+     * 
+     * Benefits:
+     * - User message unchanged (cleaner)
+     * - Context not visible in chat history
+     * - Can be updated/removed per turn
+     * - Better drift prevention
+     * - Cleaner separation of concerns
+     * 
+     * TODO (Phase 1.1):
+     * - Refactor to use AbilityInstanceManager
+     * - Get instance from session state (not global variable)
+     * - Include workflow state in system prompt
+     * - Add drift prevention warnings
      */
     "experimental.chat.system.transform": async (input, output) => {
       await logger.log("debug", "🔧 chat.system.transform hook called", {

@@ -1,38 +1,26 @@
 /**
- * Workflow type definitions
+ * Workflow system types - Re-export from ability.ts and handler.ts
+ * 
+ * This file exists for backward compatibility and convenience.
+ * All workflow types are now defined in ability.ts and handler.ts
  */
 
-export interface WorkflowDefinition {
-  name: string
-  description: string
-  steps: WorkflowStep[]
-  trackProgress?: boolean
-  createTask?: boolean
-}
+export type {
+  Workflow,
+  AbilityWorkflowStep as WorkflowStep,
+  StepType,
+  FailureAction,
+  ConfirmationOption,
+  WorkflowStepFailureHandler,
+  WorkflowStepSuccessHandler
+} from './ability.js'
 
-export interface WorkflowStep {
-  name: string
-  handler: string
-  depends_on?: string[]
-  params?: Record<string, any>
-  estimatedDuration?: number
-  optional?: boolean
-}
-
-export interface WorkflowExecution {
-  workflowName: string
-  startTime: Date
-  status: 'pending' | 'in_progress' | 'completed' | 'failed'
-  steps: StepExecution[]
-  percentage: number
-}
-
-export interface StepExecution {
-  name: string
-  status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'skipped'
-  startTime?: Date
-  endTime?: Date
-  duration?: number
-  message?: string
-  error?: Error
-}
+export type {
+  WorkflowState,
+  WorkflowStatus,
+  StepResult,
+  StepExecutionResult,
+  HandlerContext,
+  ProgressUpdate,
+  ProgressTracker
+} from './handler.js'

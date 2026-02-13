@@ -8,6 +8,46 @@ export interface HandlerContext {
   client: any // Will be PluginClient type
   logger: Logger
   progress: ProgressTracker
+  workflow?: Readonly<WorkflowState>  // Current workflow state (if in workflow)
+  step?: Readonly<any>  // Current step (if in workflow)
+}
+
+export type WorkflowStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'cancelled'
+export type StepResult = 'success' | 'failure' | 'skipped'
+
+export interface WorkflowState {
+  abilityName: string
+  sessionId: string
+  workflowId: string
+  
+  currentStepIndex: number
+  currentStepName: string
+  
+  status: WorkflowStatus
+  
+  startTime: number
+  endTime?: number
+  
+  completedSteps: string[]
+  failedSteps: string[]
+  skippedSteps: string[]
+  
+  stepResults: Record<string, StepExecutionResult>
+  
+  locked: boolean
+  
+  totalSteps: number
+  progress: number
+}
+
+export interface StepExecutionResult {
+  stepName: string
+  result: StepResult
+  startTime: number
+  endTime: number
+  duration: number
+  output?: any
+  error?: string
 }
 
 export interface HandlerResult {

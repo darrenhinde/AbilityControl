@@ -7,7 +7,7 @@ category: subagents/core
 type: subagent
 version: 4.0.0
 author: darrenhinde
-model: "opencode/big-pickle"
+model: "google/gemini-3-flash-preview
 
 # Agent Configuration£
 mode: subagent

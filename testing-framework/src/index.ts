@@ -2,18 +2,15 @@
 
 /**
  * Vision-Aligned Testing Framework
- * Main Entry Point
+ * Main Entry Point (CLI)
  */
 
 import { Command } from 'commander'
-import { TestRunner } from './runners/test-runner.js'
-import { VisionReporter } from './runners/vision-reporter.js'
-import { intentDetectionSuite } from './categories/intent-detection.js'
-import { contextInjectionSuite } from './categories/context-injection.js'
-import { cookieHelperSuite } from './categories/cookie-helper.js'
-import { colorize } from '../utils/helpers.js'
+import { TestRunner } from './core/runners/test-runner.js'
+import { VisionReporter } from './core/runners/vision-reporter.js'
+import { intentDetectionSuite, contextInjectionSuite, cookieHelperSuite } from './suites/index.js'
+import { colorize } from './utils/helpers.js'
 import { join } from 'path'
-import { writeFile } from 'fs/promises'
 
 const program = new Command()
 
@@ -60,7 +57,6 @@ async function main() {
       intentDetectionSuite,
       contextInjectionSuite,
       cookieHelperSuite
-      // Add more suites as they're implemented
     ]
     
     // Run tests

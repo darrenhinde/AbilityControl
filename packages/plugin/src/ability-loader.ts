@@ -23,6 +23,8 @@ export class AbilityLoader {
       for (const file of abilityFiles) {
         try {
           const ability = await this.loadAbility(join(directory, file))
+          // Track source directory for context file resolution
+          ability._sourceDir = directory
           abilities.push(ability)
         } catch (error) {
           // Silently skip invalid ability files

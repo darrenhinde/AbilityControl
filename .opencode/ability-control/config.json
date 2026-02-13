@@ -4,11 +4,21 @@
   
   "builtInAbilities": {
     "cookie-helper": true,
-    "explore-codebase": true
+    "explore-codebase": true,
+    "test-ability": true
+  },
+  
+  "customAbilities": {
+    "test-custom": true,
+    "code-review": true,
+    "git-workflow": true,
+    "debug-helper": true,
+    "refactor-assistant": true,
+    "testing-assistant": true
   },
   
   "abilityDirectories": [
-    "abilities"
+    "ability-control/abilities"
   ],
   
   "handlers": {

@@ -50,9 +50,12 @@ export class ConfigLoader {
   
   /**
    * Get all ability directories (with home directory expansion)
+   * 
+   * @param config - User configuration
+   * @param opencodeDir - The .opencode directory path (from plugin context)
    */
-  getAbilityDirectories(config: Config, projectDir: string): string[] {
-    const dirs = config.abilityDirectories || ["abilities"]
+  getAbilityDirectories(config: Config, opencodeDir: string): string[] {
+    const dirs = config.abilityDirectories || ["ability-control/abilities"]
     
     return dirs.map(dir => {
       // Expand ~ to home directory
@@ -61,12 +64,16 @@ export class ConfigLoader {
         return join(homeDir, dir.slice(2))
       }
       
-      // Resolve relative paths from project directory
-      if (!dir.startsWith("/")) {
-        return join(projectDir, dir)
+      // Absolute paths are used as-is
+      if (dir.startsWith("/")) {
+        return dir
       }
       
-      return dir
+      // Relative paths are resolved from .opencode directory
+      // Examples:
+      //   "abilities" -> .opencode/abilities/
+      //   "ability-control/abilities" -> .opencode/ability-control/abilities/
+      return join(opencodeDir, dir)
     })
   }
 }

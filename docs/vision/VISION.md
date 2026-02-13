@@ -38,12 +38,19 @@ Result: Fast, automatic, efficient
 
 ### Core Insight
 
-> **"Abilities are YAML-defined capabilities that teach OpenCode agents WHEN and HOW to use tools through injected instructions, with validated inputs, deterministic execution, and multi-turn workflow guidance."**
+> **"Abilities are isolated, self-contained instances that automatically detect user intent and inject focused context into Claude's system prompt, preventing context drift and enabling deterministic, workflow-driven execution."**
 
 **Formula:**
 ```
-Ability = Instructions (YAML) + Execution (TypeScript or Script)
+Ability = Intent Detection (Regex + LLM) + Context Injection (System Prompt) + Execution (TypeScript Handler)
 ```
+
+**Key Principles:**
+1. **Isolated Instances** - Each ability runs in its own session with dedicated context
+2. **System Prompt Injection** - Context injected into Claude's system prompt, not user messages
+3. **Automatic Detection** - No manual invocation required (unlike skills)
+4. **Drift Prevention** - Workflow enforcement keeps Claude focused on the task
+5. **Lifecycle Management** - Abilities activate, execute, and deactivate cleanly
 
 ---
 
@@ -53,7 +60,7 @@ Ability = Instructions (YAML) + Execution (TypeScript or Script)
 
 **Problem:** Claude has to manually invoke skills with `mcp_skill` tool.
 
-**Solution:** Pattern matching automatically detects when to activate abilities.
+**Solution:** Two-stage detection with regex filtering + LLM validation.
 
 ```yaml
 name: video-creation
@@ -64,16 +71,36 @@ triggers:
       - "create video about travel"
 ```
 
+**How It Works:**
+```
+Stage 1: Regex Filter (Fast)
+  User: "I want to bake cookies"
+  Regex: "(cookie|bake|baking)" → Matches ✅
+  Candidates: [cookie-helper]
+
+Stage 2: LLM Validation (Smart)
+  LLM checks: "Does user want baking help?"
+  Context: Full sentence, negation detection, semantic understanding
+  Result: Yes (confidence: 0.95) ✅
+  
+  Example negation:
+  User: "I don't want to bake cookies"
+  LLM: No (confidence: 0.1) ❌ - Blocked!
+```
+
 **Result:**
 - ✅ No manual tool calls needed
 - ✅ Claude doesn't need to remember which skills exist
 - ✅ Faster response time
+- ✅ **NEW: Smarter detection with context awareness**
+- ✅ **NEW: Prevents false positives (negation, wrong context)**
+- ✅ **NEW: LLM can suggest better abilities**
 
-### 2. **Context Injection**
+### 2. **Context Injection (System Prompt)**
 
 **Problem:** Claude has to load context manually, wasting tokens and time.
 
-**Solution:** Inject ability instructions directly into Claude's system prompt.
+**Solution:** Inject ability context into Claude's **system prompt** (not user messages).
 
 ```yaml
 name: video-creation
@@ -85,29 +112,56 @@ instructions: |
   Returns: Video path, script path, next steps
 ```
 
-**How It Works:**
+**How It Works (System Prompt Injection):**
 ```
-1. User sends message
-2. Pattern matcher detects: video-creation
-3. System injects into Claude's prompt:
-   
-   ## Available Abilities
-   
-   ### Video Creation
-   Create videos with video-creation.
-   
-   Use when: User asks for video content
-   Requires: topic, duration, platform
-   Returns: Video path, script path, next steps
+1. User sends message: "create a video about cooking"
 
-4. Claude sees this as built-in knowledge
-5. Claude responds using ability context
+2. chat.message hook (BEFORE Claude sees it):
+   - Pattern matcher detects: video-creation
+   - Store ability in session state
+   - Show toast: "⚡ Ability Activated: video-creation"
+
+3. experimental.chat.system.transform hook:
+   - Inject ability context into system prompt
+   - Claude receives MODIFIED system prompt with ability context
+   - User message remains UNCHANGED
+
+4. Claude sees system prompt:
+   
+   [Original system prompt...]
+   
+   # ⚡ Active Ability: video-creation
+   
+   ## Context Hints:
+   - User wants to create a video
+   - Focus on video creation workflow
+   - Do NOT add unrelated features
+   
+   ## Available Tools:
+   - write: Create video files
+   - bash: Run ffmpeg commands
+   
+   ## Constraints:
+   - Only create video-related files
+   - Ask before adding extra features
+   - Stay focused on the video creation task
+
+5. Claude responds using injected context (no manual skill loading)
 ```
+
+**Why System Prompt (Not Message Injection)?**
+- ✅ User message unchanged (cleaner)
+- ✅ Context not visible in chat history
+- ✅ Can be updated/removed per turn
+- ✅ Cleaner separation of concerns
+- ✅ Better drift prevention
 
 **Result:**
 - ✅ Context is always available (no manual loading)
 - ✅ Saves tokens (no repeated skill lookups)
 - ✅ Faster (context pre-loaded)
+- ✅ **NEW: Cleaner architecture (system prompt injection)**
+- ✅ **NEW: Better drift prevention (focused context)**
 
 ### 3. **Validated Inputs & Deterministic Execution**
 
@@ -148,6 +202,454 @@ await handler.execute({ inputs: validated })
 - ✅ Errors caught early (before execution)
 - ✅ Predictable, repeatable results
 - ✅ Type-safe execution
+
+---
+
+## 🔄 Ability Instances & Lifecycle (NEW - 2026-02-01)
+
+### What Are Ability Instances?
+
+**Key Concept:** Each ability activation creates an **isolated instance** with its own session state, context, and lifecycle.
+
+```typescript
+interface AbilityInstance {
+  id: string                    // Unique instance ID
+  ability: Ability              // Ability definition
+  sessionId: string             // OpenCode session ID
+  activatedAt: number           // Timestamp
+  expiresAt: number             // Auto-deactivate after timeout
+  status: 'active' | 'completed' | 'cancelled' | 'failed'
+  context: {
+    userMessage: string         // Original user message
+    extractedParams: Record<string, any>
+    llmReasoning?: string       // Why this ability was chosen
+  }
+  workflow?: {
+    currentStep: number
+    totalSteps: number
+    completedSteps: string[]
+    failedSteps: string[]
+  }
+}
+```
+
+### Lifecycle Management
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    ABILITY LIFECYCLE                        │
+└─────────────────────────────────────────────────────────────┘
+
+1. DETECTION
+   User: "create a video about cooking"
+   ↓
+   Pattern matcher detects: video-creation
+   ↓
+   LLM validates: Yes (confidence: 0.95)
+
+2. ACTIVATION
+   Create ability instance
+   ↓
+   Store in session state
+   ↓
+   Show toast: "⚡ Ability Activated"
+   ↓
+   Status: 'active'
+
+3. EXECUTION
+   Inject context into system prompt
+   ↓
+   Claude executes with focused context
+   ↓
+   If workflow: Execute steps sequentially
+   ↓
+   Track progress, prevent drift
+
+4. COMPLETION
+   Workflow completes successfully
+   ↓
+   Status: 'completed'
+   ↓
+   Remove from session state
+   ↓
+   Show toast: "✅ Ability Completed"
+
+5. CLEANUP
+   Clear ability context from system prompt
+   ↓
+   Allow new abilities to activate
+   ↓
+   Log execution metrics
+```
+
+### Isolation & Safety
+
+**Each ability instance is isolated:**
+
+1. **Context Isolation**
+   ```typescript
+   // Ability A cannot access Ability B's context
+   const instanceA = {
+     ability: 'create-component',
+     context: { componentName: 'Button' }
+   }
+   
+   const instanceB = {
+     ability: 'deploy-production',
+     context: { environment: 'prod' }
+   }
+   
+   // These run in separate instances (no cross-contamination)
+   ```
+
+2. **Execution Isolation**
+   ```typescript
+   // Abilities cannot call other abilities
+   // Max execution depth: 1 (enforced)
+   
+   if (executionDepth > 1) {
+     throw new Error('Ability-to-ability calls not allowed')
+   }
+   ```
+
+3. **Session Isolation**
+   ```typescript
+   // Each session has its own ability instances
+   const session1Abilities = abilityManager.getInstances('session-1')
+   const session2Abilities = abilityManager.getInstances('session-2')
+   
+   // session1 and session2 are completely isolated
+   ```
+
+### Why Instances Matter
+
+**1. Prevents Context Drift**
+```
+Without instances:
+  User: "create component Button"
+  Claude: "Creating Button..."
+  Claude: "Also adding authentication..." ❌ DRIFT!
+  Claude: "And deploying to prod..." ❌ DRIFT!
+
+With instances:
+  User: "create component Button"
+  Instance: { ability: 'create-component', status: 'active' }
+  System Prompt: "Focus ONLY on component creation"
+  Claude: "Creating Button..." ✅
+  Claude: "Component created. What's next?" ✅
+  Instance: { status: 'completed' }
+```
+
+**2. Enables Workflow Enforcement**
+```typescript
+// Workflow instance tracks progress
+const instance = {
+  ability: 'deploy-production',
+  workflow: {
+    currentStep: 1,
+    totalSteps: 3,
+    completedSteps: ['run-tests'],
+    failedSteps: []
+  }
+}
+
+// System prompt includes workflow state
+System Prompt: `
+⚠️ WORKFLOW IN PROGRESS: deploy-production
+Current Step: build-app (2/3)
+Completed: run-tests ✅
+Remaining: deploy
+
+IMPORTANT: Complete current step before proceeding.
+Do NOT start new tasks or deviate from workflow.
+`
+```
+
+**3. Allows Concurrent Abilities (Future)**
+```typescript
+// Multiple abilities can be active (different sessions)
+const instances = [
+  { sessionId: 'session-1', ability: 'create-component', status: 'active' },
+  { sessionId: 'session-2', ability: 'deploy-production', status: 'active' }
+]
+
+// Each session is isolated (no interference)
+```
+
+### Instance Storage
+
+```typescript
+// In-memory storage (per plugin instance)
+class AbilityInstanceManager {
+  private instances: Map<string, AbilityInstance[]> = new Map()
+  
+  // Create new instance
+  activate(sessionId: string, ability: Ability): AbilityInstance {
+    const instance: AbilityInstance = {
+      id: generateId(),
+      ability,
+      sessionId,
+      activatedAt: Date.now(),
+      expiresAt: Date.now() + (ability.timeout || 300000),
+      status: 'active',
+      context: { /* ... */ }
+    }
+    
+    this.instances.get(sessionId)?.push(instance)
+    return instance
+  }
+  
+  // Get active instance for session
+  getActive(sessionId: string): AbilityInstance | null {
+    const sessionInstances = this.instances.get(sessionId) || []
+    return sessionInstances.find(i => i.status === 'active') || null
+  }
+  
+  // Complete instance
+  complete(instanceId: string) {
+    const instance = this.findInstance(instanceId)
+    if (instance) {
+      instance.status = 'completed'
+      instance.expiresAt = Date.now() // Expire immediately
+    }
+  }
+  
+  // Cleanup expired instances
+  cleanup() {
+    const now = Date.now()
+    for (const [sessionId, instances] of this.instances) {
+      this.instances.set(
+        sessionId,
+        instances.filter(i => i.expiresAt > now)
+      )
+    }
+  }
+}
+```
+
+### Benefits
+
+1. **Cleaner Architecture**
+   - Each ability is self-contained
+   - No global state pollution
+   - Easy to debug and test
+
+2. **Better Safety**
+   - Isolated execution (no cross-contamination)
+   - Timeout enforcement (auto-cleanup)
+   - Drift prevention (focused context)
+
+3. **Improved UX**
+   - Clear lifecycle (activate → execute → complete)
+   - Progress tracking (workflow state)
+   - Transparent (user sees what's happening)
+
+4. **Scalability**
+   - Multiple abilities per session (future)
+   - Concurrent execution (different sessions)
+   - Easy to add new abilities
+
+---
+
+## 🧠 LLM-Based Intent Validation (NEW - 2026-02-01)
+
+### The Problem with Regex-Only Detection
+
+**Regex is fast but dumb:**
+```
+Pattern: "(cookie|bake|baking)"
+
+User: "I want to bake cookies" → ✅ Match (correct)
+User: "I don't want to bake cookies" → ✅ Match (WRONG - negation!)
+User: "How do I store cookies in the browser?" → ✅ Match (WRONG - different context!)
+```
+
+**Result:** False positives, wrong abilities activated, poor UX.
+
+### The Solution: Two-Stage Detection
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    STAGE 1: REGEX FILTER                    │
+│  Fast pattern matching to find candidate abilities          │
+│  Returns: 0-N potential matches                             │
+│  Speed: ~1-5ms                                              │
+└────────────────────────┬────────────────────────────────────┘
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────────────┐
+│                  STAGE 2: LLM VALIDATION                    │
+│  Smart intent verification with context awareness           │
+│  Returns: Best match with confidence + reasoning            │
+│  Speed: ~100-300ms                                          │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### How It Works
+
+**Example 1: Baking Cookies (Correct Match)**
+```
+User: "I want to bake cookies"
+
+Stage 1 (Regex):
+  Pattern: "(cookie|bake|baking)"
+  Result: ✅ Match
+  Candidates: [cookie-helper]
+
+Stage 2 (LLM):
+  Prompt: "Does user want baking help?"
+  Context: Full sentence analysis
+  Result: {
+    isMatch: true,
+    confidence: 0.95,
+    reasoning: "User clearly wants baking help",
+    suggestedAbility: null
+  }
+
+Final: ✅ Activate cookie-helper ability
+```
+
+**Example 2: Negation (Prevented False Positive)**
+```
+User: "I don't want to bake cookies"
+
+Stage 1 (Regex):
+  Pattern: "(cookie|bake|baking)"
+  Result: ✅ Match (regex doesn't understand negation)
+  Candidates: [cookie-helper]
+
+Stage 2 (LLM):
+  Prompt: "Does user want baking help?"
+  Context: Full sentence analysis
+  Result: {
+    isMatch: false,
+    confidence: 0.1,
+    reasoning: "User is negating baking intent",
+    suggestedAbility: null
+  }
+
+Final: ❌ Block cookie-helper (false positive prevented!)
+```
+
+**Example 3: Wrong Context (Suggested Better Ability)**
+```
+User: "How do I store cookies in the browser?"
+
+Stage 1 (Regex):
+  Pattern: "(cookie|bake|baking)"
+  Result: ✅ Match
+  Candidates: [cookie-helper]
+
+Stage 2 (LLM):
+  Prompt: "Does user want baking help?"
+  Context: Full sentence analysis
+  Result: {
+    isMatch: false,
+    confidence: 0.05,
+    reasoning: "User wants browser cookie storage, not baking",
+    suggestedAbility: "web-storage-helper"
+  }
+
+Final: ✅ Activate web-storage-helper (better match!)
+```
+
+### Ability Search/Discovery
+
+**Problem:** Claude doesn't know what abilities exist.
+
+**Solution:** LLM-powered ability search.
+
+```typescript
+// Claude can search for abilities dynamically
+const results = await searchAbilities(
+  "I need to deploy my app to production",
+  allAbilities
+)
+
+// LLM returns:
+[
+  {
+    ability: "deploy-production",
+    relevance: 0.95,
+    reasoning: "Exact match for production deployment"
+  },
+  {
+    ability: "deploy-staging",
+    relevance: 0.6,
+    reasoning: "Related but user specified production"
+  },
+  {
+    ability: "run-tests",
+    relevance: 0.4,
+    reasoning: "Often done before deployment"
+  }
+]
+```
+
+**Benefits:**
+- ✅ Claude discovers abilities without manual invocation
+- ✅ LLM understands intent, not just keywords
+- ✅ Suggests related abilities
+- ✅ Works with natural language queries
+
+### Configuration
+
+```json
+{
+  "llmValidation": {
+    "enabled": true,
+    "threshold": 0.7,
+    "model": "claude-3-haiku-20240307",
+    "maxCandidates": 3,
+    "timeout": 5000,
+    "fallbackToRegex": true
+  },
+  
+  "abilitySearch": {
+    "enabled": true,
+    "topK": 3
+  }
+}
+```
+
+### Performance & Cost
+
+**Latency:**
+- Regex filter: ~1-5ms (fast)
+- LLM validation: ~100-300ms (acceptable)
+- Total: ~105-305ms (still fast enough)
+
+**Cost:**
+- Claude Haiku: ~$0.00025 per validation
+- 100 validations/day: ~$0.025/day (~$0.75/month)
+- **Negligible cost for massive UX improvement**
+
+**Optimization:**
+- Cache LLM validations (same message + ability = same result)
+- Skip LLM for high-confidence regex matches (>0.9)
+- Validate only top 3 candidates (not all)
+
+### Benefits
+
+1. **Smarter Detection**
+   - Understands context ("I want to bake" vs "I don't want to bake")
+   - Handles negation, sarcasm, ambiguity
+   - Suggests better abilities if available
+
+2. **Ability Discovery**
+   - Claude can search abilities dynamically
+   - No need to remember all abilities
+   - LLM finds best match based on intent
+
+3. **Better UX**
+   - Fewer false positives
+   - More accurate ability activation
+   - Claude can explain why an ability was chosen
+
+4. **Extensible**
+   - Easy to add new abilities (LLM learns from examples)
+   - No complex regex engineering
+   - Natural language patterns work better
 
 ---
 
@@ -298,13 +800,16 @@ guidance:
 
 | Feature | Skills | Commands | Abilities |
 |---------|--------|----------|-----------|
-| **Invocation** | Manual (`mcp_skill`) | Manual (`/command`) | Automatic (pattern) |
+| **Invocation** | Manual (`mcp_skill`) | Manual (`/command`) | Automatic (pattern + LLM) |
 | **Context** | Loaded on demand | Loaded on demand | Injected into system prompt |
 | **Inputs** | Freeform | Freeform | Validated schema |
-| **Execution** | Instructions only | Workflow steps | Instructions + Handler |
+| **Execution** | Instructions only | Workflow steps | Instructions + Handler + Workflow |
 | **Multi-turn** | No guidance | No guidance | Workflow orchestration |
 | **Visibility** | Hidden until called | Hidden until called | Always visible (if enabled) |
-| **When to use** | Detailed instructions | Complex workflows | Intent detection |
+| **Lifecycle** | None | None | Activate → Execute → Complete |
+| **Isolation** | None | None | Isolated instances per session |
+| **Drift Prevention** | None | None | Workflow enforcement + focused context |
+| **When to use** | Detailed instructions | Complex workflows | Intent detection + orchestration |
 
 ### The Orchestration Layer
 
@@ -395,12 +900,29 @@ context:
    - `npx ability-control validate`
    - Debug mode
 
+7. ✅ **LLM-based intent validation** - Smart detection with context awareness
+   - Two-stage detection (regex filter + LLM validation)
+   - Semantic understanding (negation, context, intent)
+   - Ability search/discovery (LLM finds best match)
+   - False positive prevention
+   - Suggested ability recommendations
+
 ### What Should Be Added to DESIGN.md (From Original Vision)
 
 1. ⏳ **Conditional context loading** - Load files based on input values
 2. ⏳ **Agent-specific abilities** - Scope abilities per agent
 3. ⏳ **Output schemas** - Define what handlers return
 4. ⏳ **Multi-turn guidance** - `on_success`, `on_failure` hints
+
+### What's New (2026-02-01 Update)
+
+1. ✅ **LLM-based intent validation** - Revolutionary detection system
+   - Two-stage detection (regex + LLM)
+   - Context-aware validation
+   - Negation detection
+   - Semantic understanding
+   - Ability search/discovery
+   - False positive prevention
 
 ---
 
