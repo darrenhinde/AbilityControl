@@ -20,6 +20,8 @@ Use this plan if you are new to the repo and need to understand:
 
 ## Document map
 
+### Planning Documents (1-10)
+
 - `01-purpose-and-goals.md` - Product purpose, constraints, flexibility model.
 - `02-architecture-and-packages.md` - Package layout and responsibilities.
 - `03-context-actions-and-state.md` - How context/action/state flow works.
@@ -29,6 +31,23 @@ Use this plan if you are new to the repo and need to understand:
 - `07-packaging-installation-and-versioning.md` - npm packaging and version compatibility model.
 - `08-runbooks-and-checklists.md` - Operational runbooks and release checklists.
 - `09-risk-register.md` - Known risks and mitigations.
+- `10-execution-backlog.md` - Execution backlog and task tracking.
+
+### Implementation Specifications (11-18)
+
+**Priority 1 (Blocking):**
+
+- `11-interface-specifications.md` - Complete TypeScript interfaces, Zod schemas, examples for all 7 core types
+- `12-mcp-protocol-specification.md` - Complete MCP tool catalog, request/response schemas, protocol negotiation
+- `13-trigger-matching-specification.md` - Pattern evaluation algorithm, confidence scoring, tie-breaking rules
+- `14-state-machine-specification.md` - State diagram, transition table, recovery procedures
+
+**Priority 2 (High - Needed for Implementation):**
+
+- `15-observability-specification.md` - Structured logging schema, metrics, tracing, correlation IDs
+- `16-execution-flow-sequences.md` - Sequence diagrams for all modes, data flow, concrete walkthroughs
+- `17-adapter-translation-guide.md` - Event/action mapping for OpenCode and Claude adapters
+- `18-internal-module-structure.md` - Directory structure, module responsibilities, import rules
 
 ## Working rules
 
